@@ -134,6 +134,8 @@ void mDoExt_nativeClothTake(unsigned long& draws,unsigned long& lit,unsigned lon
 #define DUSK_TOUR_BUILD_OPTIONS ""
 #endif
 extern "C" void OSReport(const char*,...);
+// Global C-linkage flag defined in game_startup.cpp (not in the unnamed namespace).
+extern "C" bool duskNativeLoadLockstep;
 // forge.test's device port (device/port.c) supplies the run's frame count:
 // a measured run passes the case number there (tour option cases=frames).
 // Absent from every other build: the weak reference is then null.
@@ -3824,12 +3826,11 @@ bool roomSteady(){return roomHold()&&zoneMeasure.stillTicks>=measureSteadyTicks;
 // The room's comparison is still to be measured: the still phase goes on. Not
 // for ever: a zone whose measurements cannot start (Link died, the game left
 // the zone, a menu is open) moves on.
-extern "C" bool duskNativeLoadLockstep;
 bool roomMeasuresPending(){
     // load-lockstep.txt (GX-vs-native A/B): the measurements wait for steady
     // pictures, a build-dependent time; the still phase keeps its own length
     // so both builds run the same logic ticks.
-    if(harness.timingOnly||cadenceSurvey()||duskNativeLoadLockstep)return false;
+    if(harness.timingOnly||cadenceSurvey()||::duskNativeLoadLockstep)return false;
     return roomHold()&&zoneMeasure.zone==tour.index+1&&!tour.died&&!tour.moved&&
         (measured::active()||zoneMeasure.taken<measureMostPerRoom)&&tour.phaseFrame<phaseFrames(stillPhase)+measureHoldMost;
 }
