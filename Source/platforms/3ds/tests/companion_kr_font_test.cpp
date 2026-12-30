@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cassert>
 #include <cstdio>
+#include <cmath>
 #include <cstring>
 using namespace dusk::native;
 using namespace dusk::native::lower;
@@ -74,6 +75,31 @@ int main() {
     assert(y1-y0+1>=6 && y1-y0+1<=8);
     assert(x0+x1>=316 && x0+x1<=323 && y0+y1>=447 && y0+y1<=452);
     std::printf("PASS sharp native 8px centered mask: x=%d..%d y=%d..%d\n",x0,x1,y0,y1);
+
+    // MAP contains two Hangul glyphs with different BBX heights (ji/do).
+    // ITEMS has 11/10/10-width ink (a/i/tem). Their pen origins and
+    // top rows must agree; centering each cropped bitmap breaks both.
+    for (const int side : {8, 12}) {
+        const float size = side/k;
+        const int start=24, topRow=100;
+        for (const char* label : {"MAP", "ITEMS"}) {
+            clear(rgba(0,0,0));
+            drawText(label,start/k, (topRow + 21.0f * side/24)/k,size,rgba(255,255,255));
+            int cells = label[0]=='M' ? 2 : 3;
+            assert(std::abs(textWidth(label,size)*k-side*cells)<0.01f);
+            for(int i=0;i<cells;++i) {
+                int minY=240, maxY=-1, minX=320;
+                for(int y=topRow;y<topRow+side;++y)for(int x=start+i*side;x<start+(i+1)*side;++x) {
+                    if(pixels()[y*320+x]) {minY=std::min(minY,y);maxY=std::max(maxY,y);minX=std::min(minX,x);}
+                }
+                assert(minY==topRow);
+                // do is one row shorter with a +1 BDF vertical offset.
+                assert(maxY==topRow+side-2-((cells==2 && i==1)?1:0));
+                assert(minX==start+i*side);
+            }
+        }
+    }
+    std::puts("PASS: MAP and ITEMS follow BDF baseline and fixed pen grid at both native sizes");
 
     setScale(1);
 

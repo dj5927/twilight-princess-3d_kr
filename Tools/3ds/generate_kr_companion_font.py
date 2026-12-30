@@ -74,9 +74,16 @@ def read_bdf(fontpath, font_sha, chars, side):
         code=int(m[1])
         w,h,xoff,yoff=map(int,re.search(r'^BBX (.*)$',block,re.M)[1].split())
         rows=block.split('BITMAP\n',1)[1].split('ENDCHAR',1)[0].strip().splitlines()
-        assert w<=side and h<=side and len(rows)==h
+        advance,dy=map(int,re.search(r'^DWIDTH (.*)$',block,re.M)[1].split())
+        # Galmuri's Hangul is a fixed advance grid. BBX offsets locate ink
+        # relative to the pen and baseline, not relative to its own center.
+        # Reserve the last native row for descent: 7/11px glyphs start at row 0.
+        # Shorter glyphs such as U+ADF8 and U+B3C4 have yoff=1, so their
+        # top stays aligned and their bottom stays one pixel above the baseline.
+        ox=xoff; oy=side-1-(h+yoff)
+        assert advance==side and dy==0 and len(rows)==h
+        assert 0<=ox<=side-w and 0<=oy<=side-h
         cell=[[0]*side for _ in range(side)]
-        ox=(side-w)//2; oy=(side-h)//2
         for y,row in enumerate(rows):
             bits=int(row,16); width=len(row)*4
             for x in range(w):
