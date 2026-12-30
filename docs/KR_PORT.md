@@ -25,3 +25,13 @@ Both the host data writer and the image-bank reader must be rebuilt from this br
 - RG DS/Plus: Linux ARM64 does not automatically imply suitable GPU and memory usage. Verify an OpenGL ES renderer, display ownership, game speed, memory and audio on both boards, especially the 1 GB Plus. Do not promise a working PortMaster package until tested.
 
 Upstream references: https://github.com/EstebanPdN/twilight-princess-3d (3DS), https://github.com/TwilitRealm/dusklight (Linux/desktop engine), https://github.com/igawa6/dusklight (Android dual screen). No new firmware, public ROM or packaged game data is part of this branch.
+
+## Validation status (2026-12-30, experimental v1.2)
+
+- Japan/region/revision/short input tests passed, as did native disc bounds tests.
+- The local modified Japan disc completed model preparation, image banks, data packaging and the runtime-reader full read-back checks. This verifies the conversion, not all content or gameplay.
+- The v1.2 native `.3dsx` was rebuilt using devkitARM GCC 15.2 and Citro3D 1.7.1. The memory budget and link-time checks passed after the global C-linkage correction for `duskNativeLoadLockstep`.
+- Azahar 2127.1.1, New 3DS mode: normal title boot, direct Ordon Village entry, menu open/close, Korean equipment/item text visually verified, native lower-screen map displayed alongside the top gameplay screen; developer-frame exit completed with code 0. The normal start-to-new-save flow, NPC text across the game, long play, real New 3DS/New 2DS XL speed and save persistence remain unverified. This is not a claim that all Japan patches work.
+- The local test SD folder uses `3ds/zeldatp/zeldatp.3dsx` (Homebrew Launcher) and the user's separately converted `data.twilight`; no test automation files or game data are included in this source branch. Back up any existing saves before testing.
+
+The source-only branch keeps the v1.2 companion layout unchanged. Further work on a native Linux dual-screen implementation is separate; no RG DS or Duo firmware was modified.
