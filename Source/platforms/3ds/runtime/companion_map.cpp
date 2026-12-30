@@ -2,6 +2,7 @@
 #include "companion_map_list.hpp"
 #include "companion_tiles.hpp"
 #include "companion_widgets.hpp"
+#include "companion_words.hpp"
 #include <algorithm>
 #include <atomic>
 #include <cmath>
@@ -758,8 +759,11 @@ void mapButtons(const Snapshot& s) {
     zoomPlate(ZOOM_OUT_X0, ZOOM_OUT_X1, false, m.canZoomOut);
     zoomPlate(ZOOM_IN_X0, ZOOM_IN_X1, true, m.canZoomIn);
     tabPlate(RESET_X0, BTN_Y0, RESET_X1, BTN_Y1, m.viewMoved);
-    drawText("Reset", (RESET_X0 + RESET_X1) * 0.5f, BTN_BASELINE, BTN_FONT, m.viewMoved ? TEXT_TAB_ACTIVE : TEXT_DIM,
-             alignCenter);
+    const bool kr = native::words::language == native::words::korean;
+    const float size = kr && textWidth("Reset", TEXT_M) <= RESET_X1 - RESET_X0 - 6 ? TEXT_M : BTN_FONT;
+    const float base = kr ? centeredTextBaseline((BTN_Y0 + BTN_Y1) * 0.5f, size) : BTN_BASELINE;
+    drawText("Reset", (RESET_X0 + RESET_X1) * 0.5f, base, size,
+             m.viewMoved ? TEXT_TAB_ACTIVE : kr ? TEXT_MAIN : TEXT_DIM, alignCenter);
 }
 // Equip/warp refusals (companion_pages.cpp:1429), above the button row here.
 void mapCaption(const Snapshot& s) {

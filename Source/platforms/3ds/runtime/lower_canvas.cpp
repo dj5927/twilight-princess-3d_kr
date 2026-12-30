@@ -1102,12 +1102,23 @@ const FontGlyph& glyphFor(int code) {
 }
 }
 
+namespace {
+float textScale(float size) {
+    float px = size * k;
+    // Exactly 12 native pixels for the pixel-art labels, not 12.000001.
+    if (std::abs(px - std::round(px)) < 0.02f) px = std::round(px);
+    return px / float(font.cellH);
+}
+}
+float centeredTextBaseline(float centerY, float size) {
+    return font.cellH > 0 ? centerY + (float(font.ascent) / font.cellH - 0.5f) * size : centerY;
+}
 float textWidth(const char* text, float size) {
     if (!font.ready || !text) {
         return 0;
     }
     text = words::say(text);
-    const float s = size * k / float(font.cellH);
+    const float s = textScale(size);
     float w = 0;
     for (const char* c = text; *c;) {
         w += glyphFor(nextCode(c)).advance * s;
@@ -1232,7 +1243,7 @@ void drawGlyphs(const char* text, float x, float baseline, float size, Rgba colo
         return;
     }
     text = words::say(text);
-    const float s = size * k / float(font.cellH);
+    const float s = textScale(size);
     float pen = x * k + dx;
     if (align != alignLeft) {
         const float w = textWidth(text, size) * k;

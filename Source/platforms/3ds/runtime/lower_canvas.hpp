@@ -98,6 +98,8 @@ struct Font {
 Font& gameFont();
 int textCharBytes(const char* text);
 float textWidth(const char* text, float size);
+// Center the whole glyph cell vertically around a logical Y coordinate.
+float centeredTextBaseline(float centerY, float size);
 const char* cutText(const char* text, float size, float maxW, char* buf, int cap);
 // Shrinks from `size` down to `minSize` until `text` fits `maxWidth`.
 float fittedTextSize(float size, float minSize, float maxWidth, const char* text);

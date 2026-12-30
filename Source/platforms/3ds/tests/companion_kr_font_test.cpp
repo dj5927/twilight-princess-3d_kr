@@ -46,6 +46,24 @@ int main() {
     drawText("MAP",10,30,24,rgba(255,255,255));
     assert(std::count_if(pixels(),pixels()+320*240,[](auto px){return px!=0;})>50);
     cut=cutText("COLLECTION",24,60,buf,sizeof(buf)); assert(std::strcmp(cut,""));
+    // Exact lower LCD scaling: the 12px pixel font must retain only fully
+    // black/white coverage (no resampling fringe), centered on a common row.
+    constexpr float k = 320.0f / 597.333f;
+    setScale(k);
+    clear(rgba(0,0,0));
+    drawText("MAP",160/k,centeredTextBaseline(225/k,22.4f),22.4f,rgba(255,255,255),alignCenter);
+    int x0=320,x1=0,y0=240,y1=0;
+    for(int y=0;y<240;++y)for(int x=0;x<320;++x) {
+        auto px=pixels()[y*320+x];
+        assert(px==0 || px==0xffffff);
+        if(px){x0=std::min(x0,x);x1=std::max(x1,x);y0=std::min(y0,y);y1=std::max(y1,y);}
+    }
+    assert(x1-x0+1>=20 && x1-x0+1<=24);
+    assert(y1-y0+1>=10 && y1-y0+1<=12);
+    assert(x0+x1>=316 && x0+x1<=323 && y0+y1>=447 && y0+y1<=452);
+    std::printf("PASS sharp native 12px centered mask: x=%d..%d y=%d..%d\n",x0,x1,y0,y1);
+    setScale(1);
+
     // US/PAL still use single-byte glyphs and their original translation tables.
     f.wideMap=nullptr; f.glyphs['A']={solid,0,12,24,24,0,0};
     words::language=words::english; assert(textCharBytes(raw)==1 && textWidth("A",24)==12);

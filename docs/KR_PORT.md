@@ -1,4 +1,4 @@
-﻿# Japan / Korean fan-translation compatibility experiment
+# Japan / Korean fan-translation compatibility experiment
 
 This branch tests the Japanese revision-0 GameCube disc (`GZ2J01`) and locally supplied translation patches. It is not a supported release yet. The upstream main branch and the original USA/PAL handling remain unchanged.
 
@@ -40,6 +40,10 @@ The source-only branch keeps the v1.2 companion layout unchanged. Further work o
 
 The Japanese JUTCacheFont keeps GLY1 headers in main RAM and glyph sheets in ARAM. The original companion read beyond the headers and rendered blank labels. The correction reads the bounded I4 payload from ARAM into immutable painter-owned data, uses the original BFN character map and width table, and decodes complete Shift-JIS slots rather than converting the fan translation. The final out-of-range glyph advertised by this particular BFN is skipped. Western-disc text handling is retained.
 
-For the port's own 49 labels, the optional `sdmc:/3ds/zeldatp/kr-companion.txt` marker selects Korean on the Japanese-disc branch only. New glyphs are generated from NanumGothic Bold (SIL OFL 1.1; license and pinned source in the generator). They are stored separately from original BFN data and cannot collide with normal Shift-JIS pairs. The game disc's translated glyphs are never packaged in this source repository. To regenerate, run `python Tools/3ds/generate_kr_companion_font.py --font /path/to/NanumGothic-Bold.ttf` with Pillow installed.
+For the port's own 49 labels, the optional `sdmc:/3ds/zeldatp/kr-companion.txt` marker selects Korean on the Japanese-disc branch only. The first revision used NanumGothic Bold; the polished revision uses Galmuri11 Bold BDF (SIL OFL 1.1; license and pinned source in the generator). They are stored separately from original BFN data and cannot collide with normal Shift-JIS pairs. The game disc's translated glyphs are never packaged in this source repository. To regenerate, run `python Tools/3ds/generate_kr_companion_font.py --font /path/to/Galmuri11-Bold.bdf` (standard library only).
 
 Validation: devkitARM native link and shared-state audit passed; host synthetic test passed I4 pixel decoding, two-byte slots, label lookup and glyph-safe truncation. Azahar 2127.1.1 loaded 2701 of 2702 advertised glyphs, entered F_SP103 room 0, rendered Korean Collection/Map/Items/Reset tabs and normal map in the dual-screen screenshot, and exited normally. Existing converted data is unchanged. Dynamic item descriptions and every story scene have not been individually checked; real New 3DS performance, audio, saves and long-duration use remain unverified.
+
+### Readability pass
+
+The first Korean screenshot used the original 8px label height and the downsampled outline font was fuzzy. The new 12px primary labels use exact doubled BDF pixels (no fractional resampling); shared tab baseline and centered map/reset buttons preserve the original layout and touch targets. Inactive labels use higher contrast. The native-size synthetic check verifies a 22x11 ink box centered on the 320x240 panel, with only black/white pixels. Korean body text retains the existing layout, and original two-byte dialog slots are not remapped.

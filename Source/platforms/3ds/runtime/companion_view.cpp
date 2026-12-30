@@ -215,17 +215,21 @@ void tabs(const Snapshot& s) {
         drawImage(gAssets.flourish, WX0 + 3, y, WX0 + 3 + kw, y + kh, TRANSPARENT, hex(0xB6A886FF), 210.0f / 255.0f,
                   mirrorY);
     }
-    float size = TEXT_S;
+    const bool kr = native::words::language == native::words::korean;
+    // 12 physical pixels: the exact Galmuri grid. All tabs share one
+    // baseline rather than moving the letters with the raised plate.
+    float size = kr ? TEXT_M : TEXT_S;
     for (int i = 0; i < 3; ++i) {
-        size = std::min(size, fittedTextSize(TEXT_S, TEXT_S, TAB_W - 12, TAB_NAME[i]));
+        size = std::min(size, fittedTextSize(size, TEXT_S, TAB_W - 12, TAB_NAME[i]));
     }
     for (int i = 0; i < 3; ++i) {
         const bool active = int(s.ui.page) == i;
         const float x = WX0 + float(i) * (TAB_W + 3), ty0 = TAB_TOP + 4 - s.ui.tabRaise[i];
         chamferPlate(x, ty0, x + TAB_W, H + 8, 10, active, 1 | 2);
         beveledBorder(x, ty0, x + TAB_W, H + 8, active, 1 | 2);
-        drawText(TAB_NAME[i], x + TAB_W * 0.5f, (ty0 + H - 6) * 0.5f + 5, size, active ? TEXT_TAB_ACTIVE : TEXT_DIM,
-                 alignCenter);
+        const float y = kr ? centeredTextBaseline((TAB_TOP + 4 + H - 2) * 0.5f, size) : (ty0 + H - 6) * 0.5f + 5;
+        drawText(TAB_NAME[i], x + TAB_W * 0.5f, y, size,
+                 active ? TEXT_TAB_ACTIVE : kr ? TEXT_MAIN : TEXT_DIM, alignCenter);
     }
 }
 
@@ -418,7 +422,9 @@ void contextTab(const Snapshot& s) {
     const char* label = custom ? custom : contextLabel(s, c);
     if (label[0]) {
         const float cx = (CTX_X0 + CTX_X1) * 0.5f, cy = (CTX_Y0 + CTX_Y1) * 0.5f;
-        drawFit(label, cx, cy + 5, 80, clickable ? TEXT_TAB_ACTIVE : TEXT_DIM, alignCenter);
+        if (native::words::language == native::words::korean && textWidth(label, TEXT_M) <= 80)
+            drawText(label, cx, centeredTextBaseline(cy, TEXT_M), TEXT_M, clickable ? TEXT_TAB_ACTIVE : TEXT_MAIN, alignCenter);
+        else drawFit(label, cx, cy + 5, 80, clickable ? TEXT_TAB_ACTIVE : TEXT_DIM, alignCenter);
     }
 }
 
