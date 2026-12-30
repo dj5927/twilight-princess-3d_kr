@@ -159,7 +159,7 @@ struct DiscImage {
     }
     explicit DiscImage(const std::string& file) : path(file) {
         const auto boot = read(0, 0x440);
-        if (std::memcmp(boot.data(), "GZ2E01", 6) && std::memcmp(boot.data(), "GZ2P01", 6)) stop("not the GameCube disc of the game (USA or Europe)");
+        if (std::memcmp(boot.data(), "GZ2E01", 6) && std::memcmp(boot.data(), "GZ2P01", 6) && std::memcmp(boot.data(), "GZ2J01", 6)) stop("not the supported GameCube disc of the game (USA, Europe or experimental Japan)");
         if (boot[6] || boot[7] || be32(boot.data() + 0x1c) != 0xc2339f3d) stop("not revision 0 of the disc");
         std::copy_n(boot.begin(), 32, header.begin());
         table = read(be32(boot.data() + 0x424), be32(boot.data() + 0x428));

@@ -177,7 +177,7 @@ DiscImageStatus DiscImage::validate() {
     std::array<unsigned char, 0x440> header{};
     if (!mapped(0, header.size())) return DiscImageStatus::malformed;
     if (!readBytes(0, header.data(), header.size())) return DiscImageStatus::ioError;
-    if ((std::memcmp(header.data(), "GZ2E01", 6) && std::memcmp(header.data(), "GZ2P01", 6)) ||
+    if ((std::memcmp(header.data(), "GZ2E01", 6) && std::memcmp(header.data(), "GZ2P01", 6) && std::memcmp(header.data(), "GZ2J01", 6)) ||
         header[6] || header[7] || be32(header.data() + 0x1c) != 0xc2339f3d || be32(header.data() + 0x18))
         return DiscImageStatus::unsupported;
     const auto dol = be32(header.data() + 0x420);
@@ -407,7 +407,7 @@ const char* discImageStatusText(DiscImageStatus status) {
     case DiscImageStatus::ready: return "GCN USA/PAL r0 structure validated";
     case DiscImageStatus::missing: return "Missing /3ds/zeldatp/zelda.twilight";
     case DiscImageStatus::ioError: return "DiscImage container read failed; check SD card";
-    case DiscImageStatus::unsupported: return "Requires GCN USA/PAL revision 0 assets";
+    case DiscImageStatus::unsupported: return "Requires GCN USA/PAL or experimental Japan revision 0 assets";
     case DiscImageStatus::malformed: return "Invalid/truncated disc structure";
     case DiscImageStatus::noMemory: return "Insufficient memory for bounded disc index";
     }

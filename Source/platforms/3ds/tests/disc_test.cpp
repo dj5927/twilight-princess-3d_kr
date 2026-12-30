@@ -38,7 +38,9 @@ int main(int argc, char** argv) {
     image[3] = 'P'; check(DiscImageStatus::ready);
     image[7] = 1; check(DiscImageStatus::unsupported); image[7] = 0;
     image[6] = 1; check(DiscImageStatus::unsupported); image[6] = 0;
-    image[3] = 'J'; check(DiscImageStatus::unsupported); image[3] = 'E';
+    image[3] = 'J'; check(DiscImageStatus::ready);
+    image[7] = 1; check(DiscImageStatus::unsupported); image[7] = 0;
+    image[3] = 'K'; check(DiscImageStatus::unsupported); image[3] = 'E';
     word(0x428, 0xffffffff); check(DiscImageStatus::malformed); word(0x428, 64);
     word(0x808, 0xffffffff); check(DiscImageStatus::malformed); word(0x808, 2);
     word(0x810, 0xfffffffe); check(DiscImageStatus::malformed); word(0x810, 0xf00);

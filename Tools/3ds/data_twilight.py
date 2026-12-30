@@ -95,10 +95,12 @@ def open_disc(iso, any_contents):
         if len(head) < 0x440 or head[0x1c:0x20] != bytes.fromhex('c2339f3d'):
             stop(f'{iso.name} is not the image of a GameCube disc')
         name, title = head[:6].decode('latin1'), head[0x20:0x60].split(b'\0')[0].decode('latin1').strip()
-        if name not in ('GZ2E01', 'GZ2P01'):
-            stop(f'{iso.name} is another disc, {title} ({name}). Twilight Princess for GameCube is needed, from the USA (GZ2E01) or Europe (GZ2P01)')
+        if name not in ('GZ2E01', 'GZ2P01', 'GZ2J01'):
+            stop(f'{iso.name} is another disc, {title} ({name}). Twilight Princess for GameCube is needed, from the USA (GZ2E01), Europe (GZ2P01), or experimental Japan (GZ2J01)')
         if head[6:8] != b'\0\0':
             stop(f'{iso.name} is revision {head[7]} of the game. Only revision 0 is known')
+        if name == 'GZ2J01' and not any_contents:
+            stop('Japan revision 0 support is experimental; use --any-contents for your own disc after inspecting its compatibility')
         again = 'Copy the disc again'
         try:
             files = read_fst(disc)
@@ -466,7 +468,7 @@ def main():
     parser.add_argument('--banks', action='append', nargs='+', default=[], metavar=('FOLDER', 'REPORT'),
                         help='the .dna banks of a finished conversion and its reports, all of them; again for another one, which goes over the first')
     parser.add_argument('--keep-texels', action='store_true', help='leave the pictures inside the models of the disc, which the native renderer never reads')
-    parser.add_argument('--any-contents', action='store_true', help='convert a disc image whose files are not those of the original disc')
+    parser.add_argument('--any-contents', action='store_true', help='convert a modified disc image or experimental Japan revision 0 (not a compatibility guarantee)')
     parser.add_argument('--etc-codec', type=Path, default=Path.home() / 'dkp-work/src-tools/tex3ds', help='tex3ds source tree with rg_etc1')
     parser.add_argument('--lz4', type=Path, default=Path('/opt/homebrew/opt/lz4'), help='where include/lz4hc.h and lib/liblz4.a are')
     parser.add_argument('--tools', type=Path, help='folder of the converter\'s programs, ready made (Tools/converter/twilight_tools.py); nothing is compiled')
