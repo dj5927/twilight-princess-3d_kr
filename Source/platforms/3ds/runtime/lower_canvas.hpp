@@ -85,6 +85,7 @@ struct FontGlyph {
     std::uint8_t advance = 0, glyphWidth = 0;
     // Nonzero for an immutable, tiled GX I4 sheet copied from game ARAM.
     std::uint16_t textureWidth = 0, cellX = 0, cellY = 0;
+    std::int8_t top = 0; // Positive draw offset for a descender outside the native cell.
 };
 struct Font {
     int cellW = 0, cellH = 0, ascent = 0, descent = 0;

@@ -10,6 +10,9 @@
 #include "helpers/platform_features.h"
 
 #include <cstring>
+#if defined(DUSK_TARGET_3DS)
+#include <cstdio>
+#endif
 #include <os.h>
 #include "JSystem/J2DGraph/J2DAnmLoader.h"
 #include "JSystem/J2DGraph/J2DGrafContext.h"
@@ -618,6 +621,40 @@ void dMenu_Collect2D_c::screenSet() {
         static_cast<J2DTextBox*>(mpScreen->search(MULTI_CHAR('i_text0')))->setFont(mDoExt_getMesgFont());
         static_cast<J2DTextBox*>(mpScreen->search(MULTI_CHAR('i_text1')))->setString(0x100, "");
         static_cast<J2DTextBox*>(mpScreen->search(MULTI_CHAR('i_text0')))->setString(0x100, "");
+#if defined(DUSK_TARGET_3DS)
+        // The authored two-pane description is already a foreground and a
+        // slightly offset shadow. Boost only this pair for the Korean mode,
+        // without changing text layout, message codes or other regions.
+        if (auto* kr = std::fopen("sdmc:/3ds/zeldatp/kr-companion.txt", "rb")) {
+            std::fclose(kr);
+            auto* shadow = static_cast<J2DTextBox*>(mpScreen->search(MULTI_CHAR('i_text1')));
+            auto* ink = static_cast<J2DTextBox*>(mpScreen->search(MULTI_CHAR('i_text0')));
+            OSReport("KR collect description: authored text0=%08lx/%08lx text1=%08lx/%08lx\n",
+                     static_cast<unsigned long>(u32(ink->getCharColor())),
+                     static_cast<unsigned long>(u32(ink->getGradColor())),
+                     static_cast<unsigned long>(u32(shadow->getCharColor())),
+                     static_cast<unsigned long>(u32(shadow->getGradColor())));
+            OSReport("KR collect description: authored ramps text0=%08lx/%08lx text1=%08lx/%08lx alpha=%u/%u\n",
+                     static_cast<unsigned long>(u32(ink->getBlack())),
+                     static_cast<unsigned long>(u32(ink->getWhite())),
+                     static_cast<unsigned long>(u32(shadow->getBlack())),
+                     static_cast<unsigned long>(u32(shadow->getWhite())),
+                     unsigned(ink->getAlpha()), unsigned(shadow->getAlpha()));
+            const JUtility::TColor whiteClear(255, 255, 255, 0);
+            const JUtility::TColor white(255, 255, 255, 255);
+            const JUtility::TColor darkClear(12, 10, 8, 0);
+            const JUtility::TColor dark(12, 10, 8, 255);
+            // TextboxEx materials may ignore the plain J2D vertex colour.
+            // Change the font intensity ramp directly, retaining alpha and
+            // the exact original pane geometry.
+            // Keep RGB constant across the mask, so intensity is used
+            // once as coverage rather than darkening RGB *and* alpha.
+            ink->setBlackWhite(whiteClear, white);
+            shadow->setBlackWhite(darkClear, dark);
+            ink->setFontColor(white, white);
+            shadow->setFontColor(white, white);
+        }
+#endif
 
         mpScreen->search(MULTI_CHAR('item_n04'))->hide();
         mpScreen->search(MULTI_CHAR('item_n05'))->hide();

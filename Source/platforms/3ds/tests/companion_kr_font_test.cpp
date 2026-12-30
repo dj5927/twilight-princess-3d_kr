@@ -101,6 +101,27 @@ int main() {
     }
     std::puts("PASS: MAP and ITEMS follow BDF baseline and fixed pen grid at both native sizes");
 
+    for(int side:{8,12}) {
+        const float size=side/k; const int x=20,y=100;
+        assert(std::abs(textWidth("01 A",size)*k-(side==8?17:27))<0.01f);
+        // All printable ASCII slots, including punctuation, use the same BDF tier.
+        for(int c=32;c<127;++c) {
+            const auto& g=side==8 ? kr::glyphs8[kr::count+c-32] : kr::glyphs12[kr::count+c-32];
+            char ch[2]={char(c),0};
+            assert(std::abs(textWidth(ch,size)*k-g.advance*side/24.0f)<0.01f);
+            clear(rgba(0,0,0));
+            drawText(ch,x/k,(y+21.0f*side/24)/k,size,rgba(255,255,255));
+            int count=0,maxY=-1;
+            for(int yy=y;yy<y+side+2;++yy)for(int xx=x;xx<x+side;++xx) {
+                auto px=pixels()[yy*320+xx];assert(px==0||px==0xffffff);
+                if(px){++count;maxY=yy;}
+            }
+            assert(c==32 ? count==0 : count>0);
+            if(c=='j' && side==12)assert(maxY==y+side);
+        }
+    }
+    std::puts("PASS: 95 printable ASCII glyphs per tier; exact advances, descenders and binary coverage");
+
     setScale(1);
 
     // US/PAL still use single-byte glyphs and their original translation tables.

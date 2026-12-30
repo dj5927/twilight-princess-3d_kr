@@ -1093,6 +1093,8 @@ int nextCode(const char*& p) {
         return id < kr::count ? 65536 + id : '?';
     }
     if (n == 2) c = (c << 8) | std::uint8_t(*p++);
+    else if (words::language == words::korean && c >= 32 && c < 127)
+        return 65536 + kr::count + int(c-32);
     return int(c);
 }
 const FontGlyph& glyphFor(int code, float physical = 12) {
@@ -1121,7 +1123,7 @@ float textWidth(const char* text, float size) {
     const float s = textScale(size);
     float w = 0;
     for (const char* c = text; *c;) {
-        w += glyphFor(nextCode(c)).advance * s;
+        w += glyphFor(nextCode(c), s * font.cellH).advance * s;
     }
     return w / k;
 }
@@ -1268,11 +1270,12 @@ void drawGlyphs(const char* text, float x, float baseline, float size, Rgba colo
             const int gx = int(std::round(pen + float(g.left) * s));
             const std::uint8_t* cov = glyphCoverage(scale, g, code);
             if (cov) {
-                const int y0 = std::max(0, clipY0 - int(top)), y1 = std::min(scale.h, clipY1 - int(top));
+                const int gy = int(top) + int(std::round(float(g.top) * s));
+                const int y0 = std::max(0, clipY0 - gy), y1 = std::min(scale.h, clipY1 - gy);
                 const int x0 = std::max(0, clipX0 - gx), x1 = std::min(scale.w, clipX1 - gx);
                 for (int y = y0; y < y1; ++y) {
                     const std::uint8_t* row = cov + y * scale.w;
-                    std::uint32_t* out = canvas + (int(top) + y) * W + gx;
+                    std::uint32_t* out = canvas + (gy + y) * W + gx;
                     for (int xx = x0; xx < x1; ++xx) {
                         if (row[xx]) {
                             blend(out[xx], color.r, color.g, color.b, (a256 * (row[xx] + (row[xx] >> 7))) >> 8);
