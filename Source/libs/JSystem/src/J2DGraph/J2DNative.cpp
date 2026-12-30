@@ -18,6 +18,7 @@
 #include <array>
 #include <cmath>
 #include <cstdlib>
+#include <cstdio>
 #include <cstring>
 
 namespace j2dnative {
@@ -1337,6 +1338,51 @@ void setTextProgram(const Program& program) {
     textProgramSet = true;
 }
 namespace {
+// Experimental filter for the JP cache font's one 24x24 I4 glyph per page.
+// Prefilter coverage at 12x12, pad the 16x16 GX image with edge texels, and
+// preserve the original glyph UV rectangle. No change to the font code map.
+struct AreaPage {
+    const void* source = nullptr;
+    std::array<u8,288> original{};
+    alignas(32) std::array<u8,128> filtered{};
+};
+std::array<AreaPage,128> areaPages{};
+unsigned areaNext = 0;
+bool fontSwitch(const char* path) {
+    if (auto* f = std::fopen(path, "rb")) { std::fclose(f); return true; }
+    return false;
+}
+unsigned i4At(unsigned width, unsigned x, unsigned y) {
+    return ((y/8)*(width/8)+x/8)*32+(y%8)*4+(x%8)/2;
+}
+const void* areaFontImage(const dusk::native::FontImage& image) {
+    if (!image.texels || image.format != GX_TF_I4 || image.width != 24 || image.height != 24 || !image.mutablePixels) return nullptr;
+    AreaPage* page = nullptr;
+    for (auto& p : areaPages) {
+        if (p.source == image.texels) { page = &p; break; }
+        if (!p.source && !page) page = &p;
+    }
+    if (!page) page = &areaPages[areaNext++ % areaPages.size()];
+    if (page->source == image.texels && !std::memcmp(page->original.data(),image.texels,288)) return page->filtered.data();
+    // Resource retirement is already the native font cache's normal path.
+    pica::game::forgetFlatImage(page->filtered.data());
+    page->source = image.texels;
+    std::memcpy(page->original.data(),image.texels,288);
+    auto sample = [&](unsigned x,unsigned y) {
+        const unsigned byte=page->original[i4At(24,x,y)];
+        return (x&1)?byte&15:byte>>4;
+    };
+    auto coverage = [&](unsigned x,unsigned y) {
+        x=std::min(x,11u)*2; y=std::min(y,11u)*2;
+        const unsigned sum=sample(x,y)+sample(x+1,y)+sample(x,y+1)+sample(x+1,y+1);
+        const unsigned avg=(sum+2)/4;
+        // A one-step midtone lift counters the small-screen contrast loss.
+        return std::min(15u,avg+((avg*(15-avg)+30)/60));
+    };
+    for (unsigned y=0;y<16;++y) for (unsigned x=0;x<16;x+=2)
+        page->filtered[i4At(16,x,y)]=u8((coverage(x,y)<<4)|coverage(x+1,y));
+    return page->filtered.data();
+}
 // FontBatch::flush (font_batch.cpp): the glyph quads of one page.
 bool drawGlyphs(const dusk::native::FontQuad* quads, unsigned count, const dusk::native::FontImage& image) {
     if (!enabled()) {
@@ -1356,12 +1402,20 @@ bool drawGlyphs(const dusk::native::FontQuad* quads, unsigned count, const dusk:
     m.rawHeight = u16(image.height);
     m.rawMutable = image.mutablePixels;
     m.wrapS = m.wrapT = 0;
-    m.minFilter = m.magFilter = 1;
+    // Optional font-only A/B experiment. The original game texture and mapping
+    // remain unchanged. No effect on scene textures or the lower companion.
+    static const bool nearest = fontSwitch("sdmc:/3ds/zeldatp/font-nearest.txt");
+    static const bool area = fontSwitch("sdmc:/3ds/zeldatp/font-area.txt");
+    const void* smaller = area ? areaFontImage(image) : nullptr;
+    if (smaller) {
+        m.raw=smaller; m.rawWidth=m.rawHeight=16; m.rawMutable=true;
+    }
+    m.minFilter = m.magFilter = nearest ? 0 : 1;
     if (textProgram.mapCount == 0) {
         textProgram.mapCount = 1;
     }
     static Corner corners[4 * 32];
-    const f32 k = 1.0f / 32768.0f;  // GXTexCoord2u16, 15 fraction bits
+    const f32 k = (smaller ? 0.75f : 1.0f) / 32768.0f;  // GXTexCoord2u16, 15 fraction bits
     unsigned n = 0;
     for (unsigned i = 0; i < count && n + 4 <= 4 * 32; i++) {
         const auto& q = quads[i];

@@ -1095,8 +1095,8 @@ int nextCode(const char*& p) {
     if (n == 2) c = (c << 8) | std::uint8_t(*p++);
     return int(c);
 }
-const FontGlyph& glyphFor(int code) {
-    if (code >= 65536) return kr::glyphs[code - 65536];
+const FontGlyph& glyphFor(int code, float physical = 12) {
+    if (code >= 65536) return physical <= 10 ? kr::glyphs8[code - 65536] : kr::glyphs12[code - 65536];
     if (font.wideMap) return font.wideGlyphs[font.wideMap[code]];
     return font.glyphs[std::uint8_t(code)];
 }
@@ -1261,7 +1261,7 @@ void drawGlyphs(const char* text, float x, float baseline, float size, Rgba colo
     GlyphScale& scale = glyphScale(s);
     for (const char* c = text; *c;) {
         const int code = nextCode(c);
-        const FontGlyph& g = glyphFor(code);
+        const FontGlyph& g = glyphFor(code, s * font.cellH);
         if (g.mask && code != ' ') {
             // The pen keeps its fraction; each glyph snaps to a whole pixel, so the
             // rounding error spreads evenly instead of piling up per letter.

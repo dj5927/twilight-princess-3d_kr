@@ -760,7 +760,7 @@ void mapButtons(const Snapshot& s) {
     zoomPlate(ZOOM_IN_X0, ZOOM_IN_X1, true, m.canZoomIn);
     tabPlate(RESET_X0, BTN_Y0, RESET_X1, BTN_Y1, m.viewMoved);
     const bool kr = native::words::language == native::words::korean;
-    const float size = kr && textWidth("Reset", TEXT_M) <= RESET_X1 - RESET_X0 - 6 ? TEXT_M : BTN_FONT;
+    const float size = kr ? TEXT_S : BTN_FONT;
     const float base = kr ? centeredTextBaseline((BTN_Y0 + BTN_Y1) * 0.5f, size) : BTN_BASELINE;
     drawText("Reset", (RESET_X0 + RESET_X1) * 0.5f, base, size,
              m.viewMoved ? TEXT_TAB_ACTIVE : kr ? TEXT_MAIN : TEXT_DIM, alignCenter);

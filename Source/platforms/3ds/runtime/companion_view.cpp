@@ -216,9 +216,9 @@ void tabs(const Snapshot& s) {
                   mirrorY);
     }
     const bool kr = native::words::language == native::words::korean;
-    // 12 physical pixels: the exact Galmuri grid. All tabs share one
-    // baseline rather than moving the letters with the raised plate.
-    float size = kr ? TEXT_M : TEXT_S;
+    // Retain the original 8 physical pixels; Galmuri7 is drawn on its
+    // native grid. All tabs share one baseline.
+    float size = TEXT_S;
     for (int i = 0; i < 3; ++i) {
         size = std::min(size, fittedTextSize(size, TEXT_S, TAB_W - 12, TAB_NAME[i]));
     }
@@ -422,8 +422,8 @@ void contextTab(const Snapshot& s) {
     const char* label = custom ? custom : contextLabel(s, c);
     if (label[0]) {
         const float cx = (CTX_X0 + CTX_X1) * 0.5f, cy = (CTX_Y0 + CTX_Y1) * 0.5f;
-        if (native::words::language == native::words::korean && textWidth(label, TEXT_M) <= 80)
-            drawText(label, cx, centeredTextBaseline(cy, TEXT_M), TEXT_M, clickable ? TEXT_TAB_ACTIVE : TEXT_MAIN, alignCenter);
+        if (native::words::language == native::words::korean && textWidth(label, TEXT_S) <= 80)
+            drawText(label, cx, centeredTextBaseline(cy, TEXT_S), TEXT_S, clickable ? TEXT_TAB_ACTIVE : TEXT_MAIN, alignCenter);
         else drawFit(label, cx, cy + 5, 80, clickable ? TEXT_TAB_ACTIVE : TEXT_DIM, alignCenter);
     }
 }

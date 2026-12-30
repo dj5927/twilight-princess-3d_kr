@@ -62,6 +62,19 @@ int main() {
     assert(y1-y0+1>=10 && y1-y0+1<=12);
     assert(x0+x1>=316 && x0+x1<=323 && y0+y1>=447 && y0+y1<=452);
     std::printf("PASS sharp native 12px centered mask: x=%d..%d y=%d..%d\n",x0,x1,y0,y1);
+    clear(rgba(0,0,0));
+    drawText("MAP",160/k,centeredTextBaseline(225/k,14.933f),14.933f,rgba(255,255,255),alignCenter);
+    x0=320;x1=0;y0=240;y1=0;
+    for(int y=0;y<240;++y)for(int x=0;x<320;++x) {
+        auto px=pixels()[y*320+x];
+        assert(px==0 || px==0xffffff);
+        if(px){x0=std::min(x0,x);x1=std::max(x1,x);y0=std::min(y0,y);y1=std::max(y1,y);}
+    }
+    assert(x1-x0+1>=13 && x1-x0+1<=16);
+    assert(y1-y0+1>=6 && y1-y0+1<=8);
+    assert(x0+x1>=316 && x0+x1<=323 && y0+y1>=447 && y0+y1<=452);
+    std::printf("PASS sharp native 8px centered mask: x=%d..%d y=%d..%d\n",x0,x1,y0,y1);
+
     setScale(1);
 
     // US/PAL still use single-byte glyphs and their original translation tables.
