@@ -25,7 +25,8 @@ def main():
         parser.error('--cmake-option must be -DNAME=VALUE')
     sdk = args.devkitpro.expanduser().resolve()
     arm = (args.devkitarm or Path(os.environ.get('DEVKITARM', str(sdk / 'devkitARM')))).expanduser().resolve()
-    if not (arm / 'bin/arm-none-eabi-g++').is_file():
+    compiler = 'arm-none-eabi-g++.exe' if os.name == 'nt' else 'arm-none-eabi-g++'
+    if not (arm / 'bin' / compiler).is_file():
         parser.error('devkitARM compiler missing; set DEVKITPRO/DEVKITARM or pass their directory arguments')
     build = (args.build_dir or ROOT / ('Build/public-' + args.profile)).expanduser().resolve()
     source = ROOT / 'Source/platforms/3ds'
