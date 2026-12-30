@@ -35,3 +35,11 @@ Upstream references: https://github.com/EstebanPdN/twilight-princess-3d (3DS), h
 - The local test SD folder uses `3ds/zeldatp/zeldatp.3dsx` (Homebrew Launcher) and the user's separately converted `data.twilight`; no test automation files or game data are included in this source branch. Back up any existing saves before testing.
 
 The source-only branch keeps the v1.2 companion layout unchanged. Further work on a native Linux dual-screen implementation is separate; no RG DS or Duo firmware was modified.
+
+## Lower-screen Korean font follow-up
+
+The Japanese JUTCacheFont keeps GLY1 headers in main RAM and glyph sheets in ARAM. The original companion read beyond the headers and rendered blank labels. The correction reads the bounded I4 payload from ARAM into immutable painter-owned data, uses the original BFN character map and width table, and decodes complete Shift-JIS slots rather than converting the fan translation. The final out-of-range glyph advertised by this particular BFN is skipped. Western-disc text handling is retained.
+
+For the port's own 49 labels, the optional `sdmc:/3ds/zeldatp/kr-companion.txt` marker selects Korean on the Japanese-disc branch only. New glyphs are generated from NanumGothic Bold (SIL OFL 1.1; license and pinned source in the generator). They are stored separately from original BFN data and cannot collide with normal Shift-JIS pairs. The game disc's translated glyphs are never packaged in this source repository. To regenerate, run `python Tools/3ds/generate_kr_companion_font.py --font /path/to/NanumGothic-Bold.ttf` with Pillow installed.
+
+Validation: devkitARM native link and shared-state audit passed; host synthetic test passed I4 pixel decoding, two-byte slots, label lookup and glyph-safe truncation. Azahar 2127.1.1 loaded 2701 of 2702 advertised glyphs, entered F_SP103 room 0, rendered Korean Collection/Map/Items/Reset tabs and normal map in the dual-screen screenshot, and exited normally. Existing converted data is unchanged. Dynamic item descriptions and every story scene have not been individually checked; real New 3DS performance, audio, saves and long-duration use remain unverified.
