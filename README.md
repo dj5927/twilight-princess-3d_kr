@@ -240,3 +240,5 @@ No disc image, extracted Nintendo game assets, save data, or firmware is distrib
   <a href="docs/legal/THIRD_PARTY_NOTICES.md">License and notices</a><br>
   <sub>An independent fan project. Game names and content belong to their respective owners.</sub>
 </p>
+
+> **Experimental JP/한글패치판 호환성:** [개발 상태 및 변환 방법](docs/KR_PORT.md). 아직 실기 지원판은 아닙니다. 개인 게임 데이터는 저장소에 올리지 마세요.

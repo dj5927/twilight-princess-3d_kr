@@ -1,0 +1,27 @@
+﻿# Japan / Korean fan-translation compatibility experiment
+
+This branch tests the Japanese revision-0 GameCube disc (`GZ2J01`) and locally supplied translation patches. It is not a supported release yet. The upstream main branch and the original USA/PAL handling remain unchanged.
+
+## Why this approach
+
+The original 3DS renderer and the companion-screen map, inventory and collection design are retained. The core already identifies Japan by its real disc header and has regional message paths (`Msgjp`, `Fontjp`). Do not change the game ID to USA, replace translated text with English, or regenerate the original game assets from external sources. The conversion uses only the user's own image. Existing 3DS beta packers have not been extended; use the current `data.twilight` format.
+
+The local preflight identified a GameCube Japanese revision 0 image, message encoding 3 (Shift-JIS slots) and BFN font archives. A fan translation may change the glyphs in those slots, so the original font and codes must be kept together; do not blindly convert them to UTF-8 or CP949. The regional save path must stay separate from USA and EUR. The companion screen has its own labels and is not assumed to be Korean merely because the game data is.
+
+## Experimental conversion (local only)
+
+Use the official nodtool or Dolphin to convert an owned RVZ to ISO. Use a separate work/output directory outside the source tree. Do not upload any ISO, RVZ, `data.twilight`, extracted resources, screenshots containing private data, or saves. For host conversion take care to use UTF-8 mode on Windows, especially Korean filenames. Example using a compatible compiler and dependencies:
+
+```sh
+python3 -X utf8 -I Tools/3ds/data_twilight.py --iso /path/to/owned-japan.iso --output /path/to/private/data.twilight --work /path/to/private/cache --any-contents
+```
+
+Both the host data writer and the image-bank reader must be rebuilt from this branch; the unmodified Forge packaged programs reject Japan. `--any-contents` is an explicit opt-in because the converted bytes are not verified against a known original JP disc. It does not certify a translation or arbitrary modifications as compatible. Keep the actual region/revision, file table, bounded reads, model bank checks and final read-back checks.
+
+## Target comparison
+
+- New 3DS: existing native PICA200 renderer and carefully designed dual screen; verify conversion, launch, fonts, story and save on emulator and real hardware before claiming support. Old 3DS is not a target.
+- Duo Lite: Linux ARM64 Dusklight is a better starting point than porting PICA200 renderer directly. Its official 2.0.4 release already accepts Japan and includes a user-confirmed modified-disc warning. The Android dual-screen fork can inform the implementation; the 3DS layout is the reference, not the desktop default. A platform-specific second-display and input bridge is required. The local JP translation still crashed shortly after startup in the stock desktop engine; this is not yet a working Linux port.
+- RG DS/Plus: Linux ARM64 does not automatically imply suitable GPU and memory usage. Verify an OpenGL ES renderer, display ownership, game speed, memory and audio on both boards, especially the 1 GB Plus. Do not promise a working PortMaster package until tested.
+
+Upstream references: https://github.com/EstebanPdN/twilight-princess-3d (3DS), https://github.com/TwilitRealm/dusklight (Linux/desktop engine), https://github.com/igawa6/dusklight (Android dual screen). No new firmware, public ROM or packaged game data is part of this branch.
