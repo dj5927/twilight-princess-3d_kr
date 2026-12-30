@@ -1,0 +1,10 @@
+﻿Component provenance
+--------------------
+KR source: https://github.com/dj5927/twilight-princess-3d_kr
+Upstream port: https://github.com/EstebanPdN/twilight-princess-3d (CC0)
+Bundled Python: https://github.com/astral-sh/python-build-standalone/releases/tag/20261110
+CPython 3.13.18, x86_64-pc-windows-msvc, originally obtained as a redistributable runtime in the public Forge backend. Upstream license notices are included; not all listed dependencies are present on Windows.
+nodtool 1.4.4: https://github.com/encounter/nod (MIT/Apache-2.0)
+Prebuilt model conversion programs are from the public Forge backend. The data writer / image bank tools were rebuilt for the compatible JP revision support in the KR port; source revision 2020844 and subsequent compatible source. No stock Forge shell, updater, artwork or unrelated games are bundled.
+Retained component notices: licenses/converter, licenses/nod, licenses/python, runtime/LICENSE.txt.
+Source revision of this package is recorded in SOURCE.txt. Individual file digests are in SHA256SUMS.txt.
