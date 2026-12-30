@@ -147,19 +147,7 @@ float denyAlpha(int frames) { return 255.0f * float(frames) / 14.0f; }
 namespace {
 // Text never goes below 8 px: what still overflows at TEXT_S is cut with "...".
 const char* fitOrCut(const char* text, float size, float maxW, char* buf, int cap) {
-    text = native::words::say(text);
-    if (textWidth(text, size) <= maxW) {
-        return text;
-    }
-    int n = std::snprintf(buf, cap, "%s", text);
-    while (n > 0) {
-        std::snprintf(buf + n, cap - n, "...");
-        if (textWidth(buf, size) <= maxW) {
-            return buf;
-        }
-        --n;
-    }
-    return "";
+    return cutText(text, size, maxW, buf, cap);
 }
 // drawText at TEXT_S, cut with "..." when wider than maxW.
 void drawFit(const char* text, float x, float y, float maxW, Rgba color, TextAlign align = alignLeft) {
@@ -606,17 +594,17 @@ void itemReader(const Snapshot& s) {
     const char* p = s.readerBody;
     while (*p) {
         int n = 0, lastSpace = -1;
-        while (p[n] && p[n] != '\n' && n < int(sizeof(line)) - 1) {
-            line[n] = p[n];
-            line[n + 1] = 0;
-            if (p[n] == ' ') {
-                lastSpace = n;
-            }
-            if (textWidth(line, TEXT_S) > maxW && lastSpace > 0) {
-                n = lastSpace;
+        while (p[n] && p[n] != '\n') {
+            const int bytes = textCharBytes(p + n);
+            if (n + bytes >= int(sizeof(line))) break;
+            std::memcpy(line + n, p + n, bytes);
+            line[n + bytes] = 0;
+            if (p[n] == ' ') lastSpace = n;
+            if (textWidth(line, TEXT_S) > maxW && n > 0) {
+                if (lastSpace > 0) n = lastSpace;
                 break;
             }
-            ++n;
+            n += bytes;
         }
         line[n] = 0;
         drawText(line, bx0 + 12, y, TEXT_S, TEXT_MAIN);

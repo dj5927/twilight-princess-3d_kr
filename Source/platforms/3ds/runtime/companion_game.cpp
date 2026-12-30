@@ -33,6 +33,7 @@
 
 #include "JSystem/J2DGraph/J2DPicture.h"
 #include "JSystem/JKernel/JKRArchive.h"
+#include "JSystem/JKernel/JKRAram.h"
 #include "JSystem/JUtility/JUTResFont.h"
 #include "d/actor/d_a_alink.h"
 #include "d/actor/d_a_player.h"
@@ -300,11 +301,10 @@ void wantIcon(int item) {
 }
 
 void captureFont() {
-    native::words::language = native::words::Language(dComIfGs_getPalLanguage());
     lower::Font& f = lower::gameFont();
-    if (f.ready) {
-        return;
-    }
+    if (f.ready) return;
+    const auto lang = dComIfGs_getPalLanguage();
+    native::words::language = lang < native::words::languageCount ? native::words::Language(lang) : native::words::english;
     // The HUD holds the message font while it exists, so this get/remove pair
     // never creates or deletes it.
     JUTFont* any = mDoExt_getMesgFont();
@@ -319,6 +319,74 @@ void captureFont() {
     f.cellH = font->getCellHeight();
     f.ascent = font->getAscent();
     f.descent = font->getDescent();
+    if (dusk::version::isRegionJpn() && font->getFontType() == 2) {
+        // JUTCacheFont::setBlock copies only GLY1 headers into MAIN RAM;
+        // the I4 pixels are in ARAM. Treating block->data as a texture
+        // produces blank/garbage text and reads unrelated allocations.
+        int count = 0;
+        for (int i = 0; i < font->mGly1BlockNum; ++i)
+            count = std::max(count, int((u16)font->mpGlyphBlocks[i]->endCode) + 1);
+        if (count <= 0 || count > 8192) return;
+        auto* glyphs = static_cast<lower::FontGlyph*>(std::calloc(count, sizeof(lower::FontGlyph)));
+        auto* codes = static_cast<std::uint16_t*>(std::calloc(65536, sizeof(std::uint16_t)));
+        // Keep each source sheet alive for the painter. Source assets are never
+        // embedded in the executable, and the game retains its own font cache.
+        if (!glyphs || !codes) { std::free(glyphs); std::free(codes); return; }
+        int copied = 0;
+        for (int i = 0; i < font->mGly1BlockNum; ++i) {
+            const auto* b = font->mpGlyphBlocks[i];
+            const int start = (u16)b->startCode, end = (u16)b->endCode;
+            const unsigned size = (u32)b->size, sheetSize = (u32)b->textureSize;
+            const int w = (u16)b->textureWidth, h = (u16)b->textureHeight;
+            const int rows = (u16)b->numRows, cols = (u16)b->numColumns;
+            const int cw = (u16)b->cellWidth, ch = (u16)b->cellHeight;
+            if ((u16)b->textureFormat != GX_TF_I4 || start > end || end >= count ||
+                !rows || !cols || !w || !h || w % 8 || h % 8 ||
+                cw != f.cellW || ch != f.cellH || rows * cw > w || cols * ch > h ||
+                sheetSize != unsigned(w * h / 2) || size < 32 || size > 4u * 1024 * 1024) continue;
+            const unsigned bytes = size - 32, per = rows * cols;
+            if (bytes % 32 || bytes < sheetSize) continue;
+            const int availableEnd = std::min(end, start + int(bytes / sheetSize * per) - 1);
+            auto* sheet = static_cast<u8*>(memalign(32, bytes));
+            if (!sheet) continue;
+            if (!JKRAramToMainRam(b->magic, sheet, bytes, EXPAND_SWITCH_UNKNOWN0, 0, nullptr, -1, nullptr)) {
+                std::free(sheet); continue;
+            }
+            for (int c = start; c <= availableEnd; ++c) {
+                const unsigned index = c - start, local = index % per;
+                auto& g = glyphs[c];
+                g.mask = sheet + (index / per) * sheetSize;
+                g.textureWidth = w;
+                g.cellX = (local % rows) * cw;
+                g.cellY = (local / rows) * ch;
+                ++copied;
+            }
+        }
+        if (!copied) { std::free(glyphs); std::free(codes); return; }
+        // Resolve character slots through the original BFN MAP/WID data.
+        for (unsigned c = 0x20; c <= 0xffff; ++c) {
+            if (c > 0xff && !font->isLeadByte(c >> 8)) continue;
+            const int code = font->getFontCode(c);
+            if (code < 0 || code >= count || !glyphs[code].mask) continue;
+            JUTFont::TWidth w;
+            font->getWidthEntry(c, &w);
+            auto& g = glyphs[code];
+            g.left = std::int8_t(-int(w.field_0x0));
+            g.advance = w.field_0x1;
+            codes[c] = static_cast<std::uint16_t>(code);
+        }
+        f.wideCount = count;
+        f.wideGlyphs = glyphs;
+        f.wideMap = codes;
+        // The renderer special-cases ASCII space without damaging an aliased slot.
+        if (auto* kr = std::fopen("sdmc:/3ds/zeldatp/kr-companion.txt", "rb")) {
+            std::fclose(kr);
+            native::words::language = native::words::korean;
+        }
+        f.ready = true;
+        OSReport("Companion: JP font copied from ARAM (%d/%d glyphs)\n", copied, count);
+        return;
+    }
     for (int c = 0x20; c < 256; ++c) {
         JUTFont::TWidth w;
         font->getWidthEntry(c, &w);
@@ -337,7 +405,8 @@ void captureFont() {
             const u8* data = &block->data[sheet * (u32)block->textureSize];
             const int cx = (inSheet - row * rows) * (u16)block->cellWidth, cy = row * (u16)block->cellHeight;
             const int width = (u16)block->textureWidth;
-            g.mask = static_cast<std::uint8_t*>(std::malloc(f.cellW * f.cellH));
+            auto* mask = static_cast<std::uint8_t*>(std::malloc(f.cellW * f.cellH));
+            g.mask = mask;
             if (!g.mask) {
                 break;
             }
@@ -345,13 +414,13 @@ void captureFont() {
                 for (int x = 0; x < f.cellW; ++x) {
                     const int X = cx + x, Y = cy + y;
                     const u8 pair = data[((Y / 8) * (width / 8) + X / 8) * 32 + (Y % 8) * 4 + (X % 8) / 2];
-                    g.mask[y * f.cellW + x] = std::uint8_t(((X & 1) ? (pair & 15) : (pair >> 4)) * 17);
+                    mask[y * f.cellW + x] = std::uint8_t(((X & 1) ? (pair & 15) : (pair >> 4)) * 17);
                 }
             }
             break;
         }
         if (c == ' ' && g.mask) {
-            std::free(g.mask);
+            std::free(const_cast<std::uint8_t*>(g.mask));
             g.mask = nullptr;
         }
     }

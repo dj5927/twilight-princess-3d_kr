@@ -80,17 +80,25 @@ void tileImage(const Image& image, float x0, float y0, float x1, float y1, float
 // `y` is the BASELINE (as in the companion). Glyphs are area-sampled from the
 // font's 24-pixel cells, so sizes near 12 and 24 pixels stay crisp.
 struct FontGlyph {
-    std::uint8_t* mask = nullptr;  // cell coverage, cellW x cellH
+    const std::uint8_t* mask = nullptr;  // cell coverage, cellW x cellH
     std::int8_t left = 0;
     std::uint8_t advance = 0, glyphWidth = 0;
+    // Nonzero for an immutable, tiled GX I4 sheet copied from game ARAM.
+    std::uint16_t textureWidth = 0, cellX = 0, cellY = 0;
 };
 struct Font {
     int cellW = 0, cellH = 0, ascent = 0, descent = 0;
     FontGlyph glyphs[256];
+    // Japanese message font uses two-byte Shift-JIS slots (also used by fan translations).
+    FontGlyph* wideGlyphs = nullptr;
+    std::uint16_t* wideMap = nullptr;
+    int wideCount = 0;
     bool ready = false;
 };
 Font& gameFont();
+int textCharBytes(const char* text);
 float textWidth(const char* text, float size);
+const char* cutText(const char* text, float size, float maxW, char* buf, int cap);
 // Shrinks from `size` down to `minSize` until `text` fits `maxWidth`.
 float fittedTextSize(float size, float minSize, float maxWidth, const char* text);
 enum TextAlign { alignLeft, alignCenter, alignRight };

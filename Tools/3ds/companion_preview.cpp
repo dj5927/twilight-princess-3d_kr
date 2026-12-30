@@ -64,8 +64,9 @@ static void loadFont() {
         auto& g = f.glyphs[c];
         g.left = std::int8_t(-std::int8_t(w[c * 2]));
         g.advance = w[c * 2 + 1];
-        g.mask = static_cast<std::uint8_t*>(std::malloc(f.cellW * f.cellH));
-        std::memcpy(g.mask, m + c * f.cellW * f.cellH, f.cellW * f.cellH);
+        auto* mask = static_cast<std::uint8_t*>(std::malloc(f.cellW * f.cellH));
+        g.mask = mask;
+        std::memcpy(mask, m + c * f.cellW * f.cellH, f.cellW * f.cellH);
     }
     f.ready = true;
 }

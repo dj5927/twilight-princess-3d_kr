@@ -1,3 +1,4 @@
+#include "dusk/version.hpp"
 #include "companion_map_list.hpp"
 #include "map_focus.hpp"
 #include "companion_pages.hpp"
@@ -529,9 +530,17 @@ void fetchNames(int top, int bottom) {
                 k += std::max(len, 2) - 1;
                 continue;
             }
-            if (c >= 0x20 && c < 0x7F && !(n == 0 && c == ' ')) {
-                gM.names[i][n++] = char(c);
+            const bool wide = dusk::version::isRegionJpn() &&
+                ((c >= 0x81 && c <= 0x9f) || (c >= 0xe0 && c <= 0xfc));
+            if (wide && k + 1 < int(sizeof(raw)) && raw[k+1]) {
+                const auto tail = std::uint8_t(raw[k+1]);
+                if (tail >= 0x40 && tail <= 0xfc && tail != 0x7f) {
+                    if (n + 2 > 15) break;
+                    gM.names[i][n++] = char(c); gM.names[i][n++] = raw[++k];
+                    continue;
+                }
             }
+            if (c >= 0x20 && c < 0x7F && !(n == 0 && c == ' ')) gM.names[i][n++] = char(c);
         }
         while (n > 0 && gM.names[i][n - 1] == ' ') {
             --n;

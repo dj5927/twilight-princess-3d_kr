@@ -1,5 +1,6 @@
 #include "lower_canvas.hpp"
 #include "companion_words.hpp"
+#include "companion_kr_font.hpp"
 #if defined(__3DS__)
 #include <3ds.h>
 #endif
@@ -1065,6 +1066,42 @@ void tileImage(const Image& im, float x0, float y0, float x1, float y1, float ox
 
 // ---------------------------------------------------------------- text
 Font& gameFont() { return font; }
+namespace {
+int hexDigit(unsigned char c) {
+    if (c >= '0' && c <= '9') return c - '0';
+    if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+    return -1;
+}
+}
+int textCharBytes(const char* text) {
+    const unsigned a = std::uint8_t(text[0]);
+    if (words::language == words::korean && a == 0xff && text[1] && text[2] &&
+        hexDigit(text[1]) >= 0 && hexDigit(text[2]) >= 0) return 3;
+    if (font.wideMap && ((a >= 0x81 && a <= 0x9f) || (a >= 0xe0 && a <= 0xfc)) && text[1]) {
+        const unsigned b = std::uint8_t(text[1]);
+        if (b >= 0x40 && b <= 0xfc && b != 0x7f) return 2;
+    }
+    return a ? 1 : 0;
+}
+namespace {
+int nextCode(const char*& p) {
+    int n = textCharBytes(p);
+    unsigned c = std::uint8_t(*p++);
+    if (n == 3) {
+        const int id = hexDigit(p[0]) * 16 + hexDigit(p[1]);
+        p += 2;
+        return id < kr::count ? 65536 + id : '?';
+    }
+    if (n == 2) c = (c << 8) | std::uint8_t(*p++);
+    return int(c);
+}
+const FontGlyph& glyphFor(int code) {
+    if (code >= 65536) return kr::glyphs[code - 65536];
+    if (font.wideMap) return font.wideGlyphs[font.wideMap[code]];
+    return font.glyphs[std::uint8_t(code)];
+}
+}
+
 float textWidth(const char* text, float size) {
     if (!font.ready || !text) {
         return 0;
@@ -1072,10 +1109,29 @@ float textWidth(const char* text, float size) {
     text = words::say(text);
     const float s = size * k / float(font.cellH);
     float w = 0;
-    for (const char* c = text; *c; ++c) {
-        w += font.glyphs[std::uint8_t(*c)].advance * s;
+    for (const char* c = text; *c;) {
+        w += glyphFor(nextCode(c)).advance * s;
     }
     return w / k;
+}
+const char* cutText(const char* text, float size, float maxW, char* buf, int cap) {
+    text = words::say(text);
+    if (!text || cap < 4) return "";
+    if (textWidth(text, size) <= maxW) return text;
+    int n = 0, best = 0;
+    while (text[n]) {
+        const int bytes = textCharBytes(text + n);
+        if (n + bytes > cap - 4) break;
+        n += bytes;
+        std::memcpy(buf, text, n);
+        std::memcpy(buf + n, "...", 4);
+        if (textWidth(buf, size) > maxW) break;
+        best = n;
+    }
+    while (best && text[best-1] == ' ') --best;
+    std::memcpy(buf, text, best);
+    std::memcpy(buf + best, "...", 4);
+    return textWidth(buf, size) <= maxW ? buf : "";
 }
 float fittedTextSize(float size, float minSize, float maxWidth, const char* text) {
     while (size > minSize && textWidth(text, size) > maxWidth) {
@@ -1094,6 +1150,7 @@ struct GlyphScale {
     unsigned used = 0;
     std::uint8_t* coverage[256] = {};
     bool built[256] = {};
+    struct WideEntry { int key = -1; std::uint8_t* coverage = nullptr; } wide[128];
 };
 constexpr int GLYPH_SCALES = 12;
 GlyphScale glyphScales[GLYPH_SCALES];
@@ -1115,6 +1172,7 @@ GlyphScale& glyphScale(float s) {
         c = nullptr;
     }
     std::memset(oldest->built, 0, sizeof(oldest->built));
+    for (auto& e : oldest->wide) { std::free(e.coverage); e.coverage = nullptr; e.key = -1; }
     oldest->s = s;
     oldest->w = int(std::ceil(font.cellW * s));
     oldest->h = int(std::ceil(font.cellH * s));
@@ -1123,10 +1181,20 @@ GlyphScale& glyphScale(float s) {
 }
 
 const std::uint8_t* glyphCoverage(GlyphScale& scale, const FontGlyph& g, int code) {
-    if (scale.built[code]) {
-        return scale.coverage[code];
+    std::uint8_t** target;
+    if (font.wideMap || code >= 65536) {
+        const int key = code >= 65536 ? code : font.wideMap[code];
+        auto& entry = scale.wide[key % 128];
+        if (entry.key == key) return entry.coverage;
+        std::free(entry.coverage);
+        entry.coverage = nullptr;
+        entry.key = key;
+        target = &entry.coverage;
+    } else {
+        if (scale.built[code]) return scale.coverage[code];
+        scale.built[code] = true;
+        target = &scale.coverage[code];
     }
-    scale.built[code] = true;
     auto* out = static_cast<std::uint8_t*>(std::malloc(std::size_t(scale.w) * scale.h));
     if (!out) {
         return nullptr;
@@ -1142,14 +1210,20 @@ const std::uint8_t* glyphCoverage(GlyphScale& scale, const FontGlyph& g, int cod
                 const float wy = std::min(sy1, float(ty + 1)) - std::max(sy0, float(ty));
                 for (int tx = int(sx0); tx < int(std::ceil(sx1)) && tx < font.cellW; ++tx) {
                     const float wx = std::min(sx1, float(tx + 1)) - std::max(sx0, float(tx));
-                    sum += g.mask[ty * font.cellW + tx] * wx * wy;
+                    unsigned value;
+                    if (g.textureWidth) {
+                        const int X = g.cellX + tx, Y = g.cellY + ty;
+                        const auto pair = g.mask[((Y / 8) * (g.textureWidth / 8) + X / 8) * 32 + (Y % 8) * 4 + (X % 8) / 2];
+                        value = ((X & 1) ? (pair & 15) : (pair >> 4)) * 17;
+                    } else value = g.mask[ty * font.cellW + tx];
+                    sum += value * wx * wy;
                 }
             }
             const float cov = sum / (footprint * footprint);
             out[y * scale.w + xx] = std::uint8_t(std::clamp(int(cov + 0.5f), 0, 255));
         }
     }
-    scale.coverage[code] = out;
+    *target = out;
     return out;
 }
 
@@ -1174,10 +1248,10 @@ void drawGlyphs(const char* text, float x, float baseline, float size, Rgba colo
     }
     const int a256 = alpha256(color.a / 255.0f * globalAlpha);
     GlyphScale& scale = glyphScale(s);
-    for (const char* c = text; *c; ++c) {
-        const int code = std::uint8_t(*c);
-        const FontGlyph& g = font.glyphs[code];
-        if (g.mask) {
+    for (const char* c = text; *c;) {
+        const int code = nextCode(c);
+        const FontGlyph& g = glyphFor(code);
+        if (g.mask && code != ' ') {
             // The pen keeps its fraction; each glyph snaps to a whole pixel, so the
             // rounding error spreads evenly instead of piling up per letter.
             const int gx = int(std::round(pen + float(g.left) * s));

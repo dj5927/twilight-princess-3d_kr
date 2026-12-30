@@ -6,9 +6,10 @@
 // Bytes are those of the game's message font (Windows-1252). Made for the width
 // of the English word: see them with Tools/3ds/companion_preview.
 #include <cstring>
+#include "companion_kr_words.hpp"
 
 namespace dusk::native::words {
-enum Language : unsigned char { english, german, french, spanish, italian, languageCount };
+enum Language : unsigned char { english, german, french, spanish, italian, languageCount, korean = languageCount };
 
 struct Word {
     const char* in[languageCount];
@@ -99,6 +100,10 @@ inline Language language = english;
 // numbers) comes back as it is.
 inline const char* say(const char* text) {
     if (language == english || !text) return text;
+    if (language == korean) {
+        for (const auto& word : kr::entries) if (!std::strcmp(word.english, text)) return word.korean;
+        return text;
+    }
     for (const Word& word : table)
         if (!std::strcmp(word.in[english], text)) return word.in[language];
     return text;

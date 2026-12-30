@@ -86,29 +86,8 @@ void textFit(const char* text, float x, float baseline, float size, float maxW, 
     if (!text || !text[0]) {
         return;
     }
-    text = native::words::say(text);
-    if (textWidth(text, size) <= maxW) {
-        drawText(text, x, baseline, size, color, align);
-        return;
-    }
     char buf[128];
-    const float room = maxW - textWidth("...", size);
-    int n = 0;
-    float w = 0;
-    for (; text[n] && n < int(sizeof(buf)) - 4; ++n) {
-        const char one[2] = {text[n], 0};
-        const float cw = textWidth(one, size);
-        if (w + cw > room) {
-            break;
-        }
-        w += cw;
-    }
-    while (n > 0 && text[n - 1] == ' ') {
-        --n;
-    }
-    std::memcpy(buf, text, std::size_t(n));
-    std::memcpy(buf + n, "...", 4);
-    drawText(buf, x, baseline, size, color, align);
+    drawText(cutText(text, size, maxW, buf, sizeof(buf)), x, baseline, size, color, align);
 }
 
 // The item cell plate for the page's wide boxes (counters, panels, rows): caps
@@ -471,7 +450,7 @@ void bodyLine(const CollectSnapshot& c, const char* p, const char* end, float x,
 // The end of the stored line that starts at p (icon pairs may hold a '\n' byte).
 const char* lineEnd(const char* p, const char* limit) {
     while (p < limit && *p && *p != '\n') {
-        p += *p == 0x02 && p + 1 < limit && p[1] ? 2 : 1;
+        p += *p == 0x02 && p + 1 < limit && p[1] ? 2 : textCharBytes(p);
     }
     return p;
 }
@@ -585,7 +564,7 @@ float spanWidth(const char* b, const char* e) {
 // End of the source line or word at p: the next newline (or space), icon pairs kept whole.
 const char* spanEnd(const char* p, bool word) {
     while (*p && *p != '\n' && !(word && *p == ' ')) {
-        p += *p == 0x02 && p[1] ? 2 : 1;
+        p += *p == 0x02 && p[1] ? 2 : textCharBytes(p);
     }
     return p;
 }
@@ -701,8 +680,15 @@ void collectWrapBody(const char* text, CollectSnapshot& c, const char* playerNam
                 word[wl++] = *p++;
                 continue;
             }
-            word[wl++] = std::uint8_t(*p) < 0x20 ? ' ' : *p;
-            ++p;
+            const int bytes = textCharBytes(p);
+            if (wl + bytes >= int(sizeof(word))) break;
+            if (bytes > 1) {
+                std::memcpy(word + wl, p, bytes);
+                wl += bytes; p += bytes;
+            } else {
+                word[wl++] = std::uint8_t(*p) < 0x20 ? ' ' : *p;
+                ++p;
+            }
         }
         word[wl] = 0;
         while (*p == ' ') {
