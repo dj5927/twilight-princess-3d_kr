@@ -26,6 +26,10 @@ int main(){
     local.hangulCodes[0]=0x8140;local.hangulCodes[1]=0x889f;local.hangulCodeCount=2;
     assert(local.isHangulCode(0x8140)&&local.isHangulCode(0x889f));
     assert(!local.isHangulCode(0x8141)&&!local.isHangulCode(0x10000));
+    local.fullwidthPresent[19]=true;
+    assert(local.asciiId(0x8252)==int(hangulCount+19));
+    assert(local.asciiId(0x8253)==-1);
+    assert(local.asciiId(0x33)==int(hangulCount+19));
     std::array<std::uint8_t,originalPageBytes> fake{};
     assert(!local.registerBfn(fake.data(),fake.size()));
     assert(local.find(fake.data())==-1);

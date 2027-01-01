@@ -10,7 +10,7 @@
 #include "JSystem/J2DGraph/J2DNative.h"
 #include <algorithm>
 #include <cmath>
-namespace j2dnative {float menuFontPixelHeight(float);bool krMenuFontEnabled();bool krMenuFontAvailable();bool setKrMenuLayout(bool);bool krMenuHangulCode(unsigned);}
+namespace j2dnative {float menuFontPixelHeight(float);float menuFontPixelWidth(float);bool krMenuFontEnabled();bool krMenuFontAvailable();bool setKrMenuLayout(bool);bool krMenuHangulCode(unsigned);unsigned krMenuSelectedFace();unsigned setKrMenuFace(unsigned);float krMenuAsciiAdvance(unsigned,unsigned);}
 #endif
 
 DUSK_GAME_DATA char* J2DPrint::mStrBuff;
@@ -151,6 +151,7 @@ void J2DPrint::printReturn(char const* pString, f32 param_1, f32 param_2,
         // Measure the original text first. A failed fit can use the exact
         // original font and advances, never an overlapping hybrid.
         const bool priorLayout=j2dnative::setKrMenuLayout(false);
+        const unsigned priorFace=j2dnative::setKrMenuFace(0);
 #endif
         u16 local_2b0[260];
         TSize size;
@@ -158,33 +159,24 @@ void J2DPrint::printReturn(char const* pString, f32 param_1, f32 param_2,
         f32 dVar12 = mFont->getAscent()*(mFontSizeY / mFont->getCellHeight());
         var_f31 += dVar12;
 #if defined(DUSK_PICA_GAME_DRAW)
-        // The original GameCube menu uses tiny labels at 400x240. Fit a
-        // readable 12px Galmuri11 face into its existing text pane, rather
-        // than shrinking a 12px bitmap to an unreadable 6px. Never modify
-        // dialogue, the original message code, or the pane's touch bounds.
+        // Fixed physical pixel sizes only. Choose the 12px face if it fits
+        // the original pane/line count, or 8px for tight spaces. Never stretch.
         const float originalX=mFontSizeX, originalY=mFontSizeY;
         const float originalChars=mCharSpacing, originalLines=mLineSpacing;
         bool resized=false;
         if (priorLayout && j2dnative::krMenuFontAvailable() && mFont->getFontType()==2 &&
             mFont->getCellWidth()==24 && mFont->getCellHeight()==24 &&
             length && param_1>0 && param_2>0 && originalX>0 && originalY>0) {
-            const float physical=j2dnative::menuFontPixelHeight(originalY);
-            unsigned lines=0;float widest=0;
-            while(lines<256&&local_2b0[lines]!=0xffff) {
-                widest=std::max(widest,float(local_2b0[lines]));++lines;
-            }
-            if (physical>2 && lines && widest>0 && var_f31>0) {
-                // The original Hangul ink has 18/24-cell advance. A Galmuri
-                // pixel face needs its own full cell plus an ink gap.
-                float factor=std::min({std::max(1.0f,12.0f/physical),1.9f,param_1/(widest+1.0f),param_2/(var_f31+1.0f)});
+            const float pixelX=j2dnative::menuFontPixelWidth(1.0f),pixelY=j2dnative::menuFontPixelHeight(1.0f);
+            unsigned lines=0;
+            while(lines<256&&local_2b0[lines]!=0xffff)++lines;
+            if(pixelX>0.01f&&pixelY>0.01f&&lines){
                 j2dnative::setKrMenuLayout(true);
-                // Preserve existing line count and keep the expanded ink in
-                // the authored bounds. Verify the actual parser, including
-                // control sequences and variable-width characters.
-                for(unsigned tries=0;tries<5&&factor>=0.89f;++tries,factor*=0.88f){
-                    mFontSizeX=originalX*factor;mFontSizeY=originalY*factor;
-                    mCharSpacing=std::max(0.0f,originalChars)*factor;
-                    mLineSpacing=originalLines*factor;
+                for(const unsigned side:{12u,8u}){
+                    j2dnative::setKrMenuFace(side);
+                    mFontSizeX=float(side)/pixelX;mFontSizeY=float(side)/pixelY;
+                    mCharSpacing=0;
+                    mLineSpacing=std::max(originalLines,float(side+2)/pixelY);
                     initchar();
                     TSize measured{};
                     float h=parse((u8*)pString,length,param_1,local_2b0,measured,alpha,false);
@@ -200,6 +192,7 @@ void J2DPrint::printReturn(char const* pString, f32 param_1, f32 param_2,
                 }
                 if(!resized){
                     j2dnative::setKrMenuLayout(false);
+                    j2dnative::setKrMenuFace(0);
                     mFontSizeX=originalX;mFontSizeY=originalY;mCharSpacing=originalChars;mLineSpacing=originalLines;
                     initchar();
                     var_f31=parse((u8*)pString,length,param_1,local_2b0,size,alpha,false)+dVar12;
@@ -245,6 +238,7 @@ void J2DPrint::printReturn(char const* pString, f32 param_1, f32 param_2,
         parse((u8*)pString, length, param_1, local_2b0, size, alpha, true);
 #if defined(DUSK_PICA_GAME_DRAW)
         if(resized){mFontSizeX=originalX;mFontSizeY=originalY;mCharSpacing=originalChars;mLineSpacing=originalLines;}
+        j2dnative::setKrMenuFace(priorFace);
         j2dnative::setKrMenuLayout(priorLayout);
 #endif
     }
@@ -256,6 +250,19 @@ f32 J2DPrint::parse(const u8* pString, int length, int param_2, u16* param_3,
         return 0.0f;
     }
 
+#if defined(DUSK_PICA_GAME_DRAW)
+    const unsigned priorFace=j2dnative::krMenuSelectedFace();
+    const bool pixelFont=j2dnative::krMenuFontEnabled()&&mFont->getFontType()==2&&
+                         mFont->getCellWidth()==24&&mFont->getCellHeight()==24;
+    const float px=pixelFont?j2dnative::menuFontPixelWidth(1.0f):0;
+    const float py=pixelFont?j2dnative::menuFontPixelHeight(1.0f):0;
+    unsigned pixelSide=0;
+    if(pixelFont&&px>0.01f&&py>0.01f){
+        pixelSide=priorFace?priorFace:(mScaleY*py<10.5f?8u:12u);
+        j2dnative::setKrMenuFace(pixelSide);
+        mScaleX=float(pixelSide)/px;mScaleY=float(pixelSide)/py;
+    }
+#endif
     const u8* pStringStart = pString;
     u16 someIndex = 0;
 
@@ -345,6 +352,10 @@ f32 J2DPrint::parse(const u8* pString, int length, int param_2, u16* param_3,
                 someIndex++;
                 break;
             } else {
+#if defined(DUSK_PICA_GAME_DRAW)
+                // Size escape codes may not stretch the selected pixel face.
+                if(pixelSide){mScaleX=float(pixelSide)/px;mScaleY=float(pixelSide)/py;}
+#endif
                 if (mFont->isFixed()) {
                     field_0x34 = mFont->getFixedWidth();
                 } else {
@@ -354,9 +365,9 @@ f32 J2DPrint::parse(const u8* pString, int length, int param_2, u16* param_3,
                 }
 
 #if defined(DUSK_PICA_GAME_DRAW)
-                const bool menuHangul=j2dnative::krMenuFontEnabled() && mFont->getFontType()==2 &&
-                    mFont->getCellWidth()==24 && j2dnative::krMenuHangulCode(unsigned(iCharacter));
+                const bool menuHangul=pixelSide && j2dnative::krMenuHangulCode(unsigned(iCharacter));
                 if(menuHangul)field_0x34=std::max(field_0x34,26.0f);
+                else if(pixelSide)field_0x34=std::max(field_0x34,j2dnative::krMenuAsciiAdvance(unsigned(iCharacter),pixelSide));
 #endif
                 field_0x34 *= mScaleX / mFont->getCellWidth();
 #if defined(DUSK_PICA_GAME_DRAW)
@@ -452,6 +463,9 @@ f32 J2DPrint::parse(const u8* pString, int length, int param_2, u16* param_3,
         mCursorV = prevCursorV;
     }
 
+#if defined(DUSK_PICA_GAME_DRAW)
+    if(pixelSide)j2dnative::setKrMenuFace(priorFace);
+#endif
     return local_a8 - prevCursorV;
 }
 

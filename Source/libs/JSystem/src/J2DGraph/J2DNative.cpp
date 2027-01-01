@@ -14,6 +14,7 @@
 #include "../../../../platforms/3ds/runtime/font_batch.hpp"
 #include "../../../../platforms/3ds/runtime/kr_menu_font.hpp"
 #include "d/d_com_inf_game.h"
+#include "d/d_msg_object.h"
 #include "../../../../platforms/3ds/runtime/ui_trace.hpp"
 #include "../../../../platforms/3ds/native/model_profile.hpp"
 #include <algorithm>
@@ -1387,8 +1388,8 @@ const void* areaFontImage(const dusk::native::FontImage& image) {
     return page->filtered.data();
 }
 // A separate bounded cache for pixel-font glyphs. The source game font and
-// its metrics never change; this path is only used while the in-game menu
-// owns the pause flag. Unknown resources and all dialogue stay original.
+// its metrics never change; only fitted non-dialogue UI draws use it.
+// Unknown resources and all dialogue stay original.
 struct KrMenuPage {
     int id=-1;
     unsigned side=0;
@@ -1397,6 +1398,7 @@ struct KrMenuPage {
 std::array<KrMenuPage,128> krMenuPages{};
 unsigned krMenuNext=0;
 bool krMenuLayout=true;
+unsigned krMenuFace=0;
 float menuPixel(float x,float y,unsigned axis) {
     const float v[4]={loaded[0][0]*x+loaded[0][1]*y+loaded[0][3],
                       loaded[1][0]*x+loaded[1][1]*y+loaded[1][3],
@@ -1410,42 +1412,44 @@ float menuPixel(float x,float y,unsigned axis) {
 float menuPixelHeight(const dusk::native::FontQuad& q) {
     return std::abs(menuPixel(q.left,q.bottom,1)-menuPixel(q.left,q.top,1));
 }
-void snapMenuQuad(dusk::native::FontQuad& q,unsigned side) {
-    // Only axis-aligned orthographic panes. Snap their four edges independently
-    // onto the physical LCD grid. This is a half-pixel adjustment at most;
-    // never alter the pen advances or text layout.
+bool pixelAxes(float& dx,float& dy) {
     if(std::abs(port.projection[3][0])+std::abs(port.projection[3][1])+
-       std::abs(port.projection[3][2])>0.0001f)return;
+       std::abs(port.projection[3][2])>0.0001f)return false;
+    const float x0=menuPixel(0,0,0),y0=menuPixel(0,0,1);
+    dx=menuPixel(1,0,0)-x0;dy=menuPixel(0,1,1)-y0;
+    return std::abs(dx)>=0.001f&&std::abs(dy)>=0.001f&&
+           std::abs(menuPixel(0,1,0)-x0)<=0.001f&&
+           std::abs(menuPixel(1,0,1)-y0)<=0.001f;
+}
+void snapMenuQuad(dusk::native::FontQuad& q,unsigned side) {
+    // Place each chosen bitmap at its exact native physical size. The
+    // print layout uses the same size for advance before emitting quads.
+    float dx=0,dy=0;
+    if(!pixelAxes(dx,dy))return;
     const float x0=menuPixel(q.left,q.top,0),y0=menuPixel(q.left,q.top,1);
-    const float dx=menuPixel(q.left+1,q.top,0)-x0,dy=menuPixel(q.left,q.top+1,1)-y0;
-    if(std::abs(dx)<0.001f||std::abs(dy)<0.001f||
-       std::abs(menuPixel(q.left,q.top+1,0)-x0)>0.001f ||
-       std::abs(menuPixel(q.left+1,q.top,1)-y0)>0.001f)return;
     const float x1=menuPixel(q.right,q.top,0),y1=menuPixel(q.left,q.bottom,1);
     if(std::abs(x1-x0)<2||std::abs(y1-y0)<2)return;
     const float left=std::round(x0),top=std::round(y0);
-    // When the authored size is already close to the selected face, make the
-    // bitmap exactly that many physical pixels rather than dropping a stroke
-    // through fractional nearest-neighbor resampling.
-    const float right=std::abs(std::abs(x1-x0)-side)<1.5f?left+std::copysign(float(side),x1-x0):std::round(x1);
-    const float bottom=std::abs(std::abs(y1-y0)-side)<1.5f?top+std::copysign(float(side),y1-y0):std::round(y1);
+    const float right=left+std::copysign(float(side),x1-x0);
+    const float bottom=top+std::copysign(float(side),y1-y0);
     q.left+=(left-x0)/dx;q.right+=(right-x1)/dx;
     q.top+=(top-y0)/dy;q.bottom+=(bottom-y1)/dy;
 }
 const void* krMenuFontImage(const dusk::native::FontImage& image,
                             const dusk::native::FontQuad* quads,unsigned count,unsigned& side) {
     if (!image.texels || image.format!=GX_TF_I4 || image.width!=24 || image.height!=24 ||
-        !count || !dusk::native::krmenu::registry.count || !dComIfGp_isPauseFlag()) return nullptr;
-    if(!krMenuFontEnabled())return nullptr;
+        !count || !dusk::native::krmenu::registry.count) return nullptr;
+    if(!krMenuFontEnabled()||!krMenuFace)return nullptr;
+    float dx=0,dy=0;if(!pixelAxes(dx,dy))return nullptr;
     // Only whole, single-glyph pages from the recognized Korean BFN.
     for(unsigned i=0;i<count;++i)
         if(quads[i].uv[0]!=0 || quads[i].uv[1]!=0 || quads[i].uv[2]!=32768 || quads[i].uv[3]!=32768)return nullptr;
     const int id=dusk::native::krmenu::registry.find(image.texels);
     if(id<0)return nullptr;
-    side=menuPixelHeight(quads[0])<10.5f?8:12;
+    side=krMenuFace;
     static bool said8=false,said12=false;
     bool& said=side==8?said8:said12;
-    if(!said){said=true;OSReport("Native KR menu font: %u px pixel face active\n",side);}
+    if(!said){said=true;OSReport("Native KR UI font: exact %u px pixel face active\n",side);}
     KrMenuPage* page=nullptr;
     for(auto& slot:krMenuPages) {
         if(slot.id==id&&slot.side==side)return slot.image.data();
@@ -1515,16 +1519,24 @@ void fontChanged(const void* texels) {
 }  // namespace
 
 float menuFontPixelHeight(float logicalHeight) {
-    dusk::native::FontQuad q{};q.bottom=logicalHeight;
-    return menuPixelHeight(q);
+    float dx=0,dy=0;
+    return pixelAxes(dx,dy)?std::abs(dy)*logicalHeight:0.0f;
 }
+float menuFontPixelWidth(float logicalWidth) {
+    float dx=0,dy=0;
+    return pixelAxes(dx,dy)?std::abs(dx)*logicalWidth:0.0f;
+}
+unsigned krMenuSelectedFace(){return krMenuFace;}
+unsigned setKrMenuFace(unsigned face){const auto prior=krMenuFace;krMenuFace=face;return prior;}
 bool krMenuFontAvailable() {
     static const bool disabled=fontSwitch("sdmc:/3ds/zeldatp/kr-menu-font-off.txt");
-    return !disabled&&dusk::native::krmenu::registry.count&&dComIfGp_isPauseFlag();
+    // Active dialogue windows and cutscene subtitles use the unmodified font.
+    return !disabled&&dusk::native::krmenu::registry.count&&!dMsgObject_isTalkNowCheck()&&!dMsgObject_isFukidashiCheck();
 }
 bool krMenuFontEnabled() {return krMenuLayout&&krMenuFontAvailable();}
 bool setKrMenuLayout(bool on) {const bool last=krMenuLayout;krMenuLayout=on;return last;}
 bool krMenuHangulCode(unsigned code) {return dusk::native::krmenu::registry.isHangulCode(code);}
+float krMenuAsciiAdvance(unsigned code,unsigned side){return dusk::native::krmenu::asciiMinAdvance(code,side);}
 const Statistics& statistics() {
     return stats;
 }
