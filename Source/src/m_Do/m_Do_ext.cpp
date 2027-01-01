@@ -26,6 +26,7 @@
 #include "helpers/native_texobj.h"
 #if defined(DUSK_PICA_GAME_DRAW)
 #include "../../platforms/3ds/native/stage_key.hpp"
+#include "../../platforms/3ds/runtime/kr_menu_font.hpp"
 #include "../../platforms/3ds/native/game_draw_api.hpp"
 #include "../../platforms/3ds/native/lines.hpp"
 #include "../../platforms/3ds/native/cloth_list.hpp"
@@ -7402,6 +7403,10 @@ static void mDoExt_initFontCommon(JUTFont** mDoExt_font_p, ResFONT** mDoExt_resf
     if (actualCount != (u32)(*mDoExt_resfont)->numBlocks)
         OSReport("Native BFN: %s declared %lu blocks, actual %lu; using bounded block chain\n", param_3,
                  (unsigned long)(u32)(*mDoExt_resfont)->numBlocks, (unsigned long)actualCount);
+#if defined(DUSK_PICA_GAME_DRAW)
+    if (dusk::native::krmenu::registry.registerBfn(*mDoExt_resfont, resourceSize))
+        OSReport("Native KR menu font: Galmuri7/11 available for %s; original dialogue preserved\n",param_3);
+#endif
 #endif
     if (param_5 == 0) {
         u32 cacheSize = JUTCacheFont::calcCacheSize(param_7, param_6);

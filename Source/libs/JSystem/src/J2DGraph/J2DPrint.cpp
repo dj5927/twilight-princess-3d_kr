@@ -6,6 +6,12 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#if defined(DUSK_PICA_GAME_DRAW)
+#include "JSystem/J2DGraph/J2DNative.h"
+#include <algorithm>
+#include <cmath>
+namespace j2dnative {float menuFontPixelHeight(float);bool krMenuFontEnabled();bool krMenuFontAvailable();bool setKrMenuLayout(bool);bool krMenuHangulCode(unsigned);}
+#endif
 
 DUSK_GAME_DATA char* J2DPrint::mStrBuff;
 
@@ -141,11 +147,66 @@ void J2DPrint::printReturn(char const* pString, f32 param_1, f32 param_2,
 
         f32 var_f26 = mLineSpacing;
 
+#if defined(DUSK_PICA_GAME_DRAW)
+        // Measure the original text first. A failed fit can use the exact
+        // original font and advances, never an overlapping hybrid.
+        const bool priorLayout=j2dnative::setKrMenuLayout(false);
+#endif
         u16 local_2b0[260];
         TSize size;
         f32 var_f31 = parse((u8*)pString, length, param_1, local_2b0, size, alpha, false);
         f32 dVar12 = mFont->getAscent()*(mFontSizeY / mFont->getCellHeight());
         var_f31 += dVar12;
+#if defined(DUSK_PICA_GAME_DRAW)
+        // The original GameCube menu uses tiny labels at 400x240. Fit a
+        // readable 12px Galmuri11 face into its existing text pane, rather
+        // than shrinking a 12px bitmap to an unreadable 6px. Never modify
+        // dialogue, the original message code, or the pane's touch bounds.
+        const float originalX=mFontSizeX, originalY=mFontSizeY;
+        const float originalChars=mCharSpacing, originalLines=mLineSpacing;
+        bool resized=false;
+        if (priorLayout && j2dnative::krMenuFontAvailable() && mFont->getFontType()==2 &&
+            mFont->getCellWidth()==24 && mFont->getCellHeight()==24 &&
+            length && param_1>0 && param_2>0 && originalX>0 && originalY>0) {
+            const float physical=j2dnative::menuFontPixelHeight(originalY);
+            unsigned lines=0;float widest=0;
+            while(lines<256&&local_2b0[lines]!=0xffff) {
+                widest=std::max(widest,float(local_2b0[lines]));++lines;
+            }
+            if (physical>2 && lines && widest>0 && var_f31>0) {
+                // The original Hangul ink has 18/24-cell advance. A Galmuri
+                // pixel face needs its own full cell plus an ink gap.
+                float factor=std::min({std::max(1.0f,12.0f/physical),1.9f,param_1/(widest+1.0f),param_2/(var_f31+1.0f)});
+                j2dnative::setKrMenuLayout(true);
+                // Preserve existing line count and keep the expanded ink in
+                // the authored bounds. Verify the actual parser, including
+                // control sequences and variable-width characters.
+                for(unsigned tries=0;tries<5&&factor>=0.89f;++tries,factor*=0.88f){
+                    mFontSizeX=originalX*factor;mFontSizeY=originalY*factor;
+                    mCharSpacing=std::max(0.0f,originalChars)*factor;
+                    mLineSpacing=originalLines*factor;
+                    initchar();
+                    TSize measured{};
+                    float h=parse((u8*)pString,length,param_1,local_2b0,measured,alpha,false);
+                    const float ascent=mFont->getAscent()*(mFontSizeY/mFont->getCellHeight());
+                    h+=ascent;
+                    unsigned newLines=0;float newW=0;
+                    while(newLines<256&&local_2b0[newLines]!=0xffff) {
+                        newW=std::max(newW,float(local_2b0[newLines]));++newLines;
+                    }
+                    if(newLines==lines&&newW<=param_1&&h<=param_2+0.5f){
+                        var_f31=h;dVar12=ascent;resized=true;break;
+                    }
+                }
+                if(!resized){
+                    j2dnative::setKrMenuLayout(false);
+                    mFontSizeX=originalX;mFontSizeY=originalY;mCharSpacing=originalChars;mLineSpacing=originalLines;
+                    initchar();
+                    var_f31=parse((u8*)pString,length,param_1,local_2b0,size,alpha,false)+dVar12;
+                }
+            }
+        }
+#endif
 
         switch (vBind) {
         case VBIND_TOP:
@@ -182,6 +243,10 @@ void J2DPrint::printReturn(char const* pString, f32 param_1, f32 param_2,
         field_0x24 = mCursorH;
         field_0x28 = mCursorV;
         parse((u8*)pString, length, param_1, local_2b0, size, alpha, true);
+#if defined(DUSK_PICA_GAME_DRAW)
+        if(resized){mFontSizeX=originalX;mFontSizeY=originalY;mCharSpacing=originalChars;mLineSpacing=originalLines;}
+        j2dnative::setKrMenuLayout(priorLayout);
+#endif
     }
 }
 
@@ -288,7 +353,17 @@ f32 J2DPrint::parse(const u8* pString, int length, int param_2, u16* param_3,
                     field_0x34 = width.field_0x1;
                 }
 
+#if defined(DUSK_PICA_GAME_DRAW)
+                const bool menuHangul=j2dnative::krMenuFontEnabled() && mFont->getFontType()==2 &&
+                    mFont->getCellWidth()==24 && j2dnative::krMenuHangulCode(unsigned(iCharacter));
+                if(menuHangul)field_0x34=std::max(field_0x34,26.0f);
+#endif
                 field_0x34 *= mScaleX / mFont->getCellWidth();
+#if defined(DUSK_PICA_GAME_DRAW)
+                // Do not let an original negative character-space eat the
+                // pixel font's new inter-glyph gap.
+                if(menuHangul&&field_0x10<0)field_0x34-=field_0x10;
+#endif
 
                 f32 fVar6 = ((mCursorH + field_0x34) - field_0x24);
                 fVar6 = 10000.0f * fVar6;

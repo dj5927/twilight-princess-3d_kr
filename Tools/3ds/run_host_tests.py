@@ -47,7 +47,7 @@ TELEMETRY = ['runtime/frame_telemetry.cpp', 'runtime/tour_cadence.cpp']
 
 # Fixtures that are one file: `tests/NAME_test.cpp` and the headers it includes.
 SINGLE = '''
-    actor_fog actor_lights bfn_blocks boot_memory bloom_gain bloom_wide camera_buffer camera_lens camera_timeline chain_draw companion_panel
+    actor_fog actor_lights bfn_blocks kr_menu_font boot_memory bloom_gain bloom_wide camera_buffer camera_lens camera_timeline chain_draw companion_panel
     companion_switch_watch depth_of_field distance_detail entrance_models entry_window eye_boxes face_light face_source
     frame_view heap_layout layout_lookup light_history logic_pace logic_pace_property logic_trial map_base map_span
     minimap_visibility model_profile movie_clock npc_event_slot orientation_bounds packed_dump_writer paint_peak prefetch
