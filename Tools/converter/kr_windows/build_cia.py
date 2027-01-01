@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
 import wave
 
 from PIL import Image, ImageDraw, ImageFont
@@ -55,6 +56,19 @@ def main(a):
     import verify_diagnostic_package as verify
     verify.TITLE_ID=TITLE_ID
     result=verify.verify(cia,cxi,smdh,iteration=VERSION,short_title=SHORT,long_title=LONG)
+    # The build code in the guest log must describe this exact ELF, not just
+    # an internally consistent CIA left over from a previous build.
+    from build_identity import image, code_hash
+    expected=image(a.elf.read_bytes())
+    result["expected_build_code"]=f"{code_hash(expected):016x}"
+    result["code_image_matches_elf"]=None
+    if a.ctrtool:
+        with tempfile.TemporaryDirectory(prefix="kr-code-",dir=out) as temp:
+            run(a.ctrtool,"-q","--ncch=0","--exefsdir="+temp,"--decompresscode",cia)
+            actual=(Path(temp)/"code.bin").read_bytes()[:len(expected)]
+            if actual != expected:
+                raise RuntimeError("CIA executable does not match the ELF build")
+            result["code_image_matches_elf"]=True
     (out/"cia-verification.json").write_text(json.dumps(result,indent=2)+"\n")
     print(json.dumps(result,indent=2))
 
@@ -65,5 +79,6 @@ if __name__=="__main__":
     p.add_argument("--out",type=Path,required=True)
     p.add_argument("--makerom",type=Path,required=True)
     p.add_argument("--bannertool",type=Path,required=True)
+    p.add_argument("--ctrtool",type=Path,help="Extract CIA code and compare it byte-for-byte with the ELF")
     main(p.parse_args())
 
