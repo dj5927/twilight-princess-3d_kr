@@ -1,6 +1,7 @@
 #include "../runtime/kr_menu_font.hpp"
 #include <cassert>
 #include <cstdio>
+#include <cmath>
 #include <vector>
 using namespace dusk::native::krmenu;
 static unsigned sample(const std::uint8_t* page,unsigned width,unsigned x,unsigned y) {
@@ -36,6 +37,20 @@ int main(){
                     assert(sample(g.image,g.dimension,g.x+x,g.y+y)==sample(out.data(),side==8?8:16,x,y));
             }
         }
+    }
+    // A 12px replacement fitted to the original BFN ink must retain both
+    // original edges. This is independent of the authored display scale.
+    for(unsigned id=0;id<glyphCount;++id){
+        makePage(id,12,out.data());
+        const auto dst=inkBounds(out.data(),16,0,0,12);
+        const InkBounds src{2,1,21,23};
+        const auto f=fitInk(src,24,dst,12);
+        if(!dst.valid()){assert(!f.valid);continue;}
+        assert(f.valid);
+        assert(std::abs(f.x+f.w*float(dst.left)/12-float(src.left)/24)<1e-5f);
+        assert(std::abs(f.x+f.w*float(dst.right)/12-float(src.right)/24)<1e-5f);
+        assert(std::abs(f.y+f.h*float(dst.top)/12-float(src.top)/24)<1e-5f);
+        assert(std::abs(f.y+f.h*float(dst.bottom)/12-float(src.bottom)/24)<1e-5f);
     }
     Registry local;
     std::vector<std::uint8_t> original(originalGlyphs*originalPageBytes);

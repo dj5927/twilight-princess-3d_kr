@@ -46,6 +46,34 @@ struct AtlasGlyph {
     unsigned dimension=0,x=0,y=0,extent=0;
     explicit operator bool() const {return image!=nullptr;}
 };
+// Map a replacement bitmap into the original visible ink box. Text
+// advances, baselines and line positions are deliberately not changed.
+struct InkBounds {
+    unsigned left=0,top=0,right=0,bottom=0;
+    bool valid()const{return right>left&&bottom>top;}
+};
+inline InkBounds inkBounds(const std::uint8_t* image,unsigned dim,unsigned x,unsigned y,unsigned extent){
+    if(!image||!extent||x+extent>dim||y+extent>dim)return {};
+    InkBounds box{extent,extent,0,0};
+    for(unsigned row=0;row<extent;++row)for(unsigned col=0;col<extent;++col){
+        // Ignore very faint antialiasing fringes of the original BFN.
+        if(texel(image,dim,x+col,y+row)<3)continue;
+        box.left=std::min(box.left,col);box.top=std::min(box.top,row);
+        box.right=std::max(box.right,col+1);box.bottom=std::max(box.bottom,row+1);
+    }
+    return box;
+}
+struct InkFit{
+    float x=0,y=0,w=1,h=1;
+    bool valid=false;
+};
+inline InkFit fitInk(InkBounds src,unsigned srcExtent,InkBounds dst,unsigned dstExtent){
+    if(!src.valid()||!dst.valid()||!srcExtent||!dstExtent)return {};
+    const float w=float(src.right-src.left)*float(dstExtent)/(float(srcExtent)*float(dst.right-dst.left));
+    const float h=float(src.bottom-src.top)*float(dstExtent)/(float(srcExtent)*float(dst.bottom-dst.top));
+    return {float(src.left)/srcExtent-w*float(dst.left)/dstExtent,
+            float(src.top)/srcExtent-h*float(dst.top)/dstExtent,w,h,true};
+}
 constexpr unsigned originalAtlasGlyphs=351, originalAtlasSide=128, originalAtlasCell=32;
 constexpr unsigned originalAtlasGroups=(originalAtlasGlyphs+15)/16;
 struct OriginalAtlas {

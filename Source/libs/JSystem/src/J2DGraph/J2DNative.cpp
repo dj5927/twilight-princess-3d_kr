@@ -1467,7 +1467,7 @@ bool fullGlyphPage(const dusk::native::FontImage& image,const dusk::native::Font
     return true;
 }
 KrAtlasGlyph krMenuFontImage(const dusk::native::FontImage& image,
-                            const dusk::native::FontQuad* quads,unsigned count,unsigned& side) {
+                            const dusk::native::FontQuad* quads,unsigned count,unsigned& side,dusk::native::krmenu::InkFit& dialogueFit) {
     if (!image.texels || image.format!=GX_TF_I4 || image.width!=24 || image.height!=24 ||
         !count || !dusk::native::krmenu::registry.count) return {};
     static const bool disabled=fontSwitch("sdmc:/3ds/zeldatp/kr-menu-font-off.txt");
@@ -1485,10 +1485,13 @@ KrAtlasGlyph krMenuFontImage(const dusk::native::FontImage& image,
     // gets a fitted Galmuri mask. The key grid and END use stable originals.
     if(krNameLayout&&id>=int(dusk::native::krmenu::hangulCount))return {};
     side=krMenuFace;
-    if((dialogue||krNameLayout)&&!side){
-        // Keep the original pen advances, control codes, line wrapping and
-        // animated reveal. Select a native bitmap that fits the authored ink.
-        // Hangul advances only 18/24 of the original cell.
+    const bool authoredDialogue=dialogue&&!krNameLayout;
+    // Dialogue must never be shrunk to the 8px compact menu face. Use the
+    // 12px Galmuri bitmap and restore the authored visible glyph envelope.
+    if(authoredDialogue)side=12;
+    if(krNameLayout&&!side){
+        // Keep name-entry positions fixed and fit the compact face once
+        // per glyph; preserve the name/keyboard behavior from Test5.
         float room=1000.f;
         for(unsigned i=0;i<count;++i){
             const auto& q=quads[i];
@@ -1501,8 +1504,18 @@ KrAtlasGlyph krMenuFontImage(const dusk::native::FontImage& image,
     static bool said8=false,said12=false;
     bool& said=side==8?said8:said12;
     if(!said){said=true;OSReport("Native KR UI font: exact %u px pixel face active\n",side);}
-    return side==8?krAtlas8[unsigned(id)/64].glyph(unsigned(id)):
-                   krAtlas12[unsigned(id)/64].glyph(unsigned(id));
+    const auto glyph=side==8?krAtlas8[unsigned(id)/64].glyph(unsigned(id)):
+                              krAtlas12[unsigned(id)/64].glyph(unsigned(id));
+    if(authoredDialogue){
+        using namespace dusk::native::krmenu;
+        const auto src=inkBounds(static_cast<const std::uint8_t*>(image.texels),24,0,0,24);
+        const auto dst=inkBounds(glyph.image,glyph.dimension,glyph.x,glyph.y,glyph.extent);
+        dialogueFit=fitInk(src,24,dst,glyph.extent);
+        if(!dialogueFit.valid)return {};
+        static bool logged=false;
+        if(!logged){logged=true;OSReport("Native KR dialogue font: 12px Galmuri, authored ink dimensions restored\n");}
+    }
+    return glyph;
 }
 // FontBatch::flush (font_batch.cpp): the glyph quads of one page.
 bool drawGlyphs(const dusk::native::FontQuad* quads, unsigned count, const dusk::native::FontImage& image) {
@@ -1528,7 +1541,8 @@ bool drawGlyphs(const dusk::native::FontQuad* quads, unsigned count, const dusk:
     static const bool nearest = fontSwitch("sdmc:/3ds/zeldatp/font-nearest.txt");
     static const bool area = fontSwitch("sdmc:/3ds/zeldatp/font-area.txt");
     unsigned menuSide=0;
-    const auto replacement=krMenuFontImage(image,quads,count,menuSide);
+    dusk::native::krmenu::InkFit dialogueFit{};
+    const auto replacement=krMenuFontImage(image,quads,count,menuSide,dialogueFit);
     const void* smaller = !replacement && area ? areaFontImage(image) : nullptr;
     const auto original=!replacement&&!smaller&&fullGlyphPage(image,quads,count)
         ?dusk::native::krmenu::registry.originalGlyph(image.texels):KrAtlasGlyph{};
@@ -1548,7 +1562,15 @@ bool drawGlyphs(const dusk::native::FontQuad* quads, unsigned count, const dusk:
     unsigned n = 0;
     for (unsigned i = 0; i < count && n + 4 <= 4 * 32; i++) {
         auto q = quads[i];
-        if(replacement)snapMenuQuad(q,menuSide);
+        if(replacement){
+            if(dialogueFit.valid){
+                // Position the actual visible ink on the old glyph's
+                // ink bounds, rather than resize a dialogue line to 8/12px.
+                const float x=q.left,y=q.top,w=q.right-x,h=q.bottom-y;
+                q.left=x+w*dialogueFit.x;q.right=q.left+w*dialogueFit.w;
+                q.top=y+h*dialogueFit.y;q.bottom=q.top+h*dialogueFit.h;
+            }else snapMenuQuad(q,menuSide);
+        }
         const auto uv=[&](unsigned coord,unsigned origin){
             return atlas?(float(origin)+float(coord)*float(atlas.extent)/32768.f)/float(atlas.dimension):coord*k;
         };
