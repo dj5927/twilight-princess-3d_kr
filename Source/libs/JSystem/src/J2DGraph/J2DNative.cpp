@@ -1388,17 +1388,42 @@ const void* areaFontImage(const dusk::native::FontImage& image) {
     return page->filtered.data();
 }
 // A separate bounded cache for pixel-font glyphs. The source game font and
-// its metrics never change; only fitted non-dialogue UI draws use it.
-// Unknown resources and all dialogue stay original.
-struct KrMenuPage {
-    int id=-1;
-    unsigned side=0;
-    alignas(32) std::array<u8,128> image{};
-};
-std::array<KrMenuPage,128> krMenuPages{};
-unsigned krMenuNext=0;
+// its metrics never change; fitted UI and layout-preserving dialogue use it.
+using KrAtlasGlyph=dusk::native::krmenu::AtlasGlyph;
+std::array<dusk::native::krmenu::PixelAtlas<8>,dusk::native::krmenu::pixelAtlasGroups> krAtlas8{};
+std::array<dusk::native::krmenu::PixelAtlas<12>,dusk::native::krmenu::pixelAtlasGroups> krAtlas12{};
 bool krMenuLayout=true;
+bool krNameLayout=false;
 unsigned krMenuFace=0;
+// JUTCacheFont uses a small, constantly reused set of page addresses. The
+// name keyboard visits ~65 glyphs every picture, so invalidate-on-rewrite
+// alone can churn native textures faster than the queued draws complete.
+// Keep bounded immutable copies indexed by their actual bitmap bytes.
+struct StableKrPage {
+    std::uint64_t hash=0;
+    bool valid=false;
+    alignas(32) std::array<u8,dusk::native::krmenu::originalPageBytes> bytes{};
+};
+std::array<StableKrPage,128> stableKrPages{};
+unsigned stableKrNext=0;
+const void* stableKrFontImage(const dusk::native::FontImage& image){
+    if(!image.mutablePixels||!image.texels||image.format!=GX_TF_I4||
+       image.width!=24||image.height!=24||!dusk::native::krmenu::registry.count)return nullptr;
+    const auto hash=dusk::native::krmenu::hash(image.texels,dusk::native::krmenu::originalPageBytes);
+    StableKrPage* free=nullptr;
+    for(auto& page:stableKrPages){
+        if(!page.valid){if(!free)free=&page;continue;}
+        if(page.hash==hash&&std::memcmp(page.bytes.data(),image.texels,page.bytes.size())==0)
+            return page.bytes.data();
+    }
+    if(!free)free=&stableKrPages[stableKrNext++%stableKrPages.size()];
+    if(free->valid)pica::game::forgetFlatImage(free->bytes.data());
+    static bool logged=false;
+    if(!logged){logged=true;OSReport("Native KR font: immutable source page cache active\n");}
+    free->hash=hash;free->valid=true;
+    std::memcpy(free->bytes.data(),image.texels,free->bytes.size());
+    return free->bytes.data();
+}
 float menuPixel(float x,float y,unsigned axis) {
     const float v[4]={loaded[0][0]*x+loaded[0][1]*y+loaded[0][3],
                       loaded[1][0]*x+loaded[1][1]*y+loaded[1][3],
@@ -1435,31 +1460,49 @@ void snapMenuQuad(dusk::native::FontQuad& q,unsigned side) {
     q.left+=(left-x0)/dx;q.right+=(right-x1)/dx;
     q.top+=(top-y0)/dy;q.bottom+=(bottom-y1)/dy;
 }
-const void* krMenuFontImage(const dusk::native::FontImage& image,
+bool fullGlyphPage(const dusk::native::FontImage& image,const dusk::native::FontQuad* quads,unsigned count){
+    if(!image.texels||image.format!=GX_TF_I4||image.width!=24||image.height!=24||!count)return false;
+    for(unsigned i=0;i<count;++i)
+        if(quads[i].uv[0]!=0||quads[i].uv[1]!=0||quads[i].uv[2]!=32768||quads[i].uv[3]!=32768)return false;
+    return true;
+}
+KrAtlasGlyph krMenuFontImage(const dusk::native::FontImage& image,
                             const dusk::native::FontQuad* quads,unsigned count,unsigned& side) {
     if (!image.texels || image.format!=GX_TF_I4 || image.width!=24 || image.height!=24 ||
-        !count || !dusk::native::krmenu::registry.count) return nullptr;
-    if(!krMenuFontEnabled()||!krMenuFace)return nullptr;
-    float dx=0,dy=0;if(!pixelAxes(dx,dy))return nullptr;
+        !count || !dusk::native::krmenu::registry.count) return {};
+    static const bool disabled=fontSwitch("sdmc:/3ds/zeldatp/kr-menu-font-off.txt");
+    if(disabled||(!krMenuLayout&&!krNameLayout))return {};
+    const bool dialogue=dMsgObject_isTalkNowCheck()||dMsgObject_isFukidashiCheck();
+    if(!krMenuFontEnabled()&&!dialogue&&!krNameLayout)return {};
+    if(!dusk::native::krmenu::registry.count)return {};
+    float dx=0,dy=0;if(!pixelAxes(dx,dy))return {};
     // Only whole, single-glyph pages from the recognized Korean BFN.
     for(unsigned i=0;i<count;++i)
-        if(quads[i].uv[0]!=0 || quads[i].uv[1]!=0 || quads[i].uv[2]!=32768 || quads[i].uv[3]!=32768)return nullptr;
+        if(quads[i].uv[0]!=0 || quads[i].uv[1]!=0 || quads[i].uv[2]!=32768 || quads[i].uv[3]!=32768)return {};
     const int id=dusk::native::krmenu::registry.find(image.texels);
-    if(id<0)return nullptr;
+    if(id<0)return {};
+    // Names keep the original cell positions and animation; only Hangul
+    // gets a fitted Galmuri mask. The key grid and END use stable originals.
+    if(krNameLayout&&id>=int(dusk::native::krmenu::hangulCount))return {};
     side=krMenuFace;
+    if((dialogue||krNameLayout)&&!side){
+        // Keep the original pen advances, control codes, line wrapping and
+        // animated reveal. Select a native bitmap that fits the authored ink.
+        // Hangul advances only 18/24 of the original cell.
+        float room=1000.f;
+        for(unsigned i=0;i<count;++i){
+            const auto& q=quads[i];
+            const float width=std::abs(menuPixel(q.right,q.top,0)-menuPixel(q.left,q.top,0));
+            room=std::min(room,std::min(menuPixelHeight(q),width*(id<int(dusk::native::krmenu::hangulCount)?0.75f:1.f)));
+        }
+        side=room>=11.5f?12u:room>=7.5f?8u:0u;
+    }
+    if(!side)return {};
     static bool said8=false,said12=false;
     bool& said=side==8?said8:said12;
     if(!said){said=true;OSReport("Native KR UI font: exact %u px pixel face active\n",side);}
-    KrMenuPage* page=nullptr;
-    for(auto& slot:krMenuPages) {
-        if(slot.id==id&&slot.side==side)return slot.image.data();
-        if(slot.id<0&&!page)page=&slot;
-    }
-    if(!page)page=&krMenuPages[krMenuNext++%krMenuPages.size()];
-    if(page->id>=0)pica::game::forgetFlatImage(page->image.data());
-    page->id=id;page->side=side;
-    dusk::native::krmenu::makePage(unsigned(id),side,page->image.data());
-    return page->image.data();
+    return side==8?krAtlas8[unsigned(id)/64].glyph(unsigned(id)):
+                   krAtlas12[unsigned(id)/64].glyph(unsigned(id));
 }
 // FontBatch::flush (font_batch.cpp): the glyph quads of one page.
 bool drawGlyphs(const dusk::native::FontQuad* quads, unsigned count, const dusk::native::FontImage& image) {
@@ -1485,24 +1528,31 @@ bool drawGlyphs(const dusk::native::FontQuad* quads, unsigned count, const dusk:
     static const bool nearest = fontSwitch("sdmc:/3ds/zeldatp/font-nearest.txt");
     static const bool area = fontSwitch("sdmc:/3ds/zeldatp/font-area.txt");
     unsigned menuSide=0;
-    const void* replacement=krMenuFontImage(image,quads,count,menuSide);
+    const auto replacement=krMenuFontImage(image,quads,count,menuSide);
     const void* smaller = !replacement && area ? areaFontImage(image) : nullptr;
-    if (replacement) {
-        m.raw=replacement; m.rawWidth=m.rawHeight=menuSide==8?8:16; m.rawMutable=true;
+    const auto original=!replacement&&!smaller&&fullGlyphPage(image,quads,count)
+        ?dusk::native::krmenu::registry.originalGlyph(image.texels):KrAtlasGlyph{};
+    const auto atlas=replacement?replacement:original;
+    const void* stable=!atlas&&!smaller?stableKrFontImage(image):nullptr;
+    if (atlas) {
+        m.raw=atlas.image; m.rawWidth=m.rawHeight=atlas.dimension; m.rawMutable=false;
     } else if (smaller) {
         m.raw=smaller; m.rawWidth=m.rawHeight=16; m.rawMutable=true;
-    }
+    } else if(stable){m.raw=stable;m.rawMutable=false;}
     m.minFilter = m.magFilter = (replacement || nearest) ? 0 : 1;
     if (textProgram.mapCount == 0) {
         textProgram.mapCount = 1;
     }
     static Corner corners[4 * 32];
-    const f32 k = ((replacement && menuSide==12) || smaller ? 0.75f : 1.0f) / 32768.0f;  // GXTexCoord2u16, 15 fraction bits
+    const f32 k = (smaller ? 0.75f : 1.0f) / 32768.0f;  // GXTexCoord2u16, 15 fraction bits
     unsigned n = 0;
     for (unsigned i = 0; i < count && n + 4 <= 4 * 32; i++) {
         auto q = quads[i];
         if(replacement)snapMenuQuad(q,menuSide);
-        const f32 u0 = q.uv[0] * k, v0 = q.uv[1] * k, u1 = q.uv[2] * k, v1 = q.uv[3] * k;
+        const auto uv=[&](unsigned coord,unsigned origin){
+            return atlas?(float(origin)+float(coord)*float(atlas.extent)/32768.f)/float(atlas.dimension):coord*k;
+        };
+        const f32 u0=uv(q.uv[0],atlas.x),v0=uv(q.uv[1],atlas.y),u1=uv(q.uv[2],atlas.x),v1=uv(q.uv[3],atlas.y);
         corners[n++] = {q.left, q.top, 0.0f, q.colors[0], u0, v0};
         corners[n++] = {q.right, q.top, 0.0f, q.colors[1], u1, v0};
         corners[n++] = {q.right, q.bottom, 0.0f, q.colors[3], u1, v1};
@@ -1510,6 +1560,11 @@ bool drawGlyphs(const dusk::native::FontQuad* quads, unsigned count, const dusk:
     }
     if (!draw(textProgram, loaded, corners, n, Primitive::quads)) {
         ++stats.textRefused;
+        // A bounded diagnostic for future name/option regressions. Never
+        // include entered names or game dialogue in logs.
+        static unsigned refusals=0;
+        if(krNameLayout&&refusals++<8)OSReport("Native KR name glyph draw refused: atlas=%u image=%s\n",
+            unsigned(bool(atlas)),dusk::pica::images::failure());
     }
     return true;
 }
@@ -1528,13 +1583,15 @@ float menuFontPixelWidth(float logicalWidth) {
 }
 unsigned krMenuSelectedFace(){return krMenuFace;}
 unsigned setKrMenuFace(unsigned face){const auto prior=krMenuFace;krMenuFace=face;return prior;}
+bool krMenuFontRecognized(){return dusk::native::krmenu::registry.count!=0;}
+bool krDialogueFontActive(){return dMsgObject_isTalkNowCheck()||dMsgObject_isFukidashiCheck();}
 bool krMenuFontAvailable() {
     static const bool disabled=fontSwitch("sdmc:/3ds/zeldatp/kr-menu-font-off.txt");
-    // Active dialogue windows and cutscene subtitles use the unmodified font.
-    return !disabled&&dusk::native::krmenu::registry.count&&!dMsgObject_isTalkNowCheck()&&!dMsgObject_isFukidashiCheck();
+    return !disabled&&krMenuFontRecognized()&&!krDialogueFontActive();
 }
 bool krMenuFontEnabled() {return krMenuLayout&&krMenuFontAvailable();}
 bool setKrMenuLayout(bool on) {const bool last=krMenuLayout;krMenuLayout=on;return last;}
+bool setKrNameLayout(bool on) {const bool last=krNameLayout;krNameLayout=on;return last;}
 bool krMenuHangulCode(unsigned code) {return dusk::native::krmenu::registry.isHangulCode(code);}
 float krMenuAsciiAdvance(unsigned code,unsigned side){return dusk::native::krmenu::asciiMinAdvance(code,side);}
 const Statistics& statistics() {

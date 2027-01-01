@@ -6,6 +6,9 @@
 #include <string>
 using u32=unsigned;
 unsigned lang;
+static bool koreanFixture=false;
+#define DUSK_PICA_GAME_DRAW 1
+namespace j2dnative {bool krMenuFontRecognized(){return koreanFixture;}}
 unsigned dComIfGs_getPalLanguage(){return lang;}
 int attention;
 void dComIfGs_setOptAttentionType(int n){attention=n;}
@@ -72,7 +75,14 @@ int main(int argc,char** argv){
     assert(argc==2);
     std::filesystem::current_path(argv[1]);
     std::filesystem::create_directories(std::filesystem::path(prefs::path).parent_path());
-    for(lang=0;lang<5;++lang){
+    for(lang=0;lang<6;++lang){
+        koreanFixture=lang==5;
+        if(koreanFixture){
+            assert(std::string(tabs[0].get())==tabs[0].korean);
+            for(unsigned page=0;page<3;++page)for(int row=0;row<pageRows[page];++row){
+                assert(labels[page][row].korean && std::strlen(labels[page][row].get())<64);
+            }
+        }
         prefs::current=prefs::saved={};
         dMenu_Option_c menu;
         menu.key('l');

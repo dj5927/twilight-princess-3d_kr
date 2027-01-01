@@ -5,6 +5,9 @@
 
 #include "d/dolzel.h"  // IWYU pragma: keep
 #if defined(DUSK_PICA_GAME_DRAW)
+namespace j2dnative {bool setKrMenuLayout(bool);}
+#endif
+#if defined(DUSK_PICA_GAME_DRAW)
 #include "../../platforms/3ds/native/stage_key.hpp"
 #endif
 
@@ -4685,7 +4688,13 @@ void dFile_select_c::_draw() {
 
 void dDlst_FileSel_c::draw() {
     J2DGrafContext* graf = dComIfGp_getCurrentGrafPort();
+#if defined(DUSK_PICA_GAME_DRAW)
+    const bool priorLayout=j2dnative::setKrMenuLayout(false);
+#endif
     Scr->draw(0.0f, 0.0f, graf);
+#if defined(DUSK_PICA_GAME_DRAW)
+    j2dnative::setKrMenuLayout(priorLayout);
+#endif
 }
 
 void dDlst_FileSelDt_c::draw() {
@@ -4699,7 +4708,13 @@ void dDlst_FileSelDt_c::draw() {
              mpPane->getHeight() / mpPane2->getHeight(), 1.0f);
     MTXConcat(local_98, auStack_90, local_98);
     mpPane2->setMtx(local_98);
+#if defined(DUSK_PICA_GAME_DRAW)
+    const bool priorLayout=j2dnative::setKrMenuLayout(false);
+#endif
     ScrDt->draw(0.0f, 0.0f, grafContext);
+#if defined(DUSK_PICA_GAME_DRAW)
+    j2dnative::setKrMenuLayout(priorLayout);
+#endif
 }
 
 void dDlst_FileSelCp_c::draw() {
@@ -4710,17 +4725,35 @@ void dDlst_FileSelCp_c::draw() {
              mpPane1->getHeight() / mpPane2->getHeight(), 1.0f);
     MTXConcat(local_98, auStack_90, local_98);
     mpPane2->setMtx(local_98);
+#if defined(DUSK_PICA_GAME_DRAW)
+    const bool priorLayout=j2dnative::setKrMenuLayout(false);
+#endif
     Scr->draw(0.0f, 0.0f, grafContext);
+#if defined(DUSK_PICA_GAME_DRAW)
+    j2dnative::setKrMenuLayout(priorLayout);
+#endif
 }
 
 void dDlst_FileSelYn_c::draw() {
     J2DGrafContext* graf = dComIfGp_getCurrentGrafPort();
+#if defined(DUSK_PICA_GAME_DRAW)
+    const bool priorLayout=j2dnative::setKrMenuLayout(false);
+#endif
     ScrYn->draw(0.0f, 0.0f, graf);
+#if defined(DUSK_PICA_GAME_DRAW)
+    j2dnative::setKrMenuLayout(priorLayout);
+#endif
 }
 
 void dDlst_FileSel3m_c::draw() {
     J2DGrafContext* graf = dComIfGp_getCurrentGrafPort();
+#if defined(DUSK_PICA_GAME_DRAW)
+    const bool priorLayout=j2dnative::setKrMenuLayout(false);
+#endif
     Scr3m->draw(0.0f, 0.0f, graf);
+#if defined(DUSK_PICA_GAME_DRAW)
+    j2dnative::setKrMenuLayout(priorLayout);
+#endif
 }
 
 #ifdef TARGET_PC

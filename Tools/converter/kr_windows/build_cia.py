@@ -11,7 +11,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 SOURCE=Path(__file__).resolve().parents[3]
 TITLE_ID=0x000400000D592700
-VERSION=1028
+VERSION=1029
 SHORT="Twilight Princess 3D KR"
 LONG="Korean Edition - New 3DS homebrew"
 
@@ -51,7 +51,7 @@ def main(a):
     run(a.bannertool,"makesmdh","-s",SHORT,"-l",LONG,"-p","SET MAN / EstebanPdN","-i",out/"icon.png","-f","visible,recordusage,new3ds,allow3d","-r","regionfree","-o",smdh)
     run(a.bannertool,"makebanner","-i",out/"banner.png","-a",out/"silence.wav","-o",bnr)
     run(a.makerom,"-f","ncch","-o",cxi,"-rsf",rsf,"-elf",a.elf,"-icon",smdh,"-banner",bnr)
-    run(a.makerom,"-f","cia","-o",cia,"-content",str(cxi)+":0:0","-major","1","-minor","0","-micro","4")
+    run(a.makerom,"-f","cia","-o",cia,"-content",str(cxi)+":0:0","-major","1","-minor","0","-micro","5")
     sys.path.insert(0,str(SOURCE/"Tools/3ds"))
     import verify_diagnostic_package as verify
     verify.TITLE_ID=TITLE_ID

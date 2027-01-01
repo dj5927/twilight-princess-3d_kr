@@ -10,7 +10,7 @@
 #include "JSystem/J2DGraph/J2DNative.h"
 #include <algorithm>
 #include <cmath>
-namespace j2dnative {float menuFontPixelHeight(float);float menuFontPixelWidth(float);bool krMenuFontEnabled();bool krMenuFontAvailable();bool setKrMenuLayout(bool);bool krMenuHangulCode(unsigned);unsigned krMenuSelectedFace();unsigned setKrMenuFace(unsigned);float krMenuAsciiAdvance(unsigned,unsigned);}
+namespace j2dnative {float menuFontPixelHeight(float);float menuFontPixelWidth(float);bool krMenuFontEnabled();bool krMenuFontAvailable();bool krDialogueFontActive();bool setKrMenuLayout(bool);bool krMenuHangulCode(unsigned);unsigned krMenuSelectedFace();unsigned setKrMenuFace(unsigned);float krMenuAsciiAdvance(unsigned,unsigned);}
 #endif
 
 DUSK_GAME_DATA char* J2DPrint::mStrBuff;
@@ -152,6 +152,9 @@ void J2DPrint::printReturn(char const* pString, f32 param_1, f32 param_2,
         // original font and advances, never an overlapping hybrid.
         const bool priorLayout=j2dnative::setKrMenuLayout(false);
         const unsigned priorFace=j2dnative::setKrMenuFace(0);
+        // The name keyboard and several animated panes use HM to overlay
+        // shadow/face strings. Their authored positions must not be reflowed.
+        const bool layered=strstr(pString,"\x1bHM")!=nullptr;
 #endif
         u16 local_2b0[260];
         TSize size;
@@ -164,7 +167,7 @@ void J2DPrint::printReturn(char const* pString, f32 param_1, f32 param_2,
         const float originalX=mFontSizeX, originalY=mFontSizeY;
         const float originalChars=mCharSpacing, originalLines=mLineSpacing;
         bool resized=false;
-        if (priorLayout && j2dnative::krMenuFontAvailable() && mFont->getFontType()==2 &&
+        if (priorLayout && !layered && j2dnative::krMenuFontAvailable() && mFont->getFontType()==2 &&
             mFont->getCellWidth()==24 && mFont->getCellHeight()==24 &&
             length && param_1>0 && param_2>0 && originalX>0 && originalY>0) {
             const float pixelX=j2dnative::menuFontPixelWidth(1.0f),pixelY=j2dnative::menuFontPixelHeight(1.0f);
@@ -235,6 +238,12 @@ void J2DPrint::printReturn(char const* pString, f32 param_1, f32 param_2,
         mCursorV += param_6 + dVar12;
         field_0x24 = mCursorH;
         field_0x28 = mCursorV;
+#if defined(DUSK_PICA_GAME_DRAW)
+        // Dialogue uses bitmap substitution only; never resize/reflow an
+        // incrementally revealed line or alter the game message positioning.
+        if(priorLayout && j2dnative::krDialogueFontActive())
+            j2dnative::setKrMenuLayout(true);
+#endif
         parse((u8*)pString, length, param_1, local_2b0, size, alpha, true);
 #if defined(DUSK_PICA_GAME_DRAW)
         if(resized){mFontSizeX=originalX;mFontSizeY=originalY;mCharSpacing=originalChars;mLineSpacing=originalLines;}

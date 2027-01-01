@@ -37,12 +37,66 @@ inline constexpr std::uint16_t fullwidthAscii[95]={
     0x8294,0x8295,0x8296,0x8297,0x8298,0x8299,0x829A,0x816F,0x8162,0x8170,0x8160
 };
 struct Entry {std::uint64_t hash;std::uint16_t id;};
+inline unsigned i4Offset(unsigned width,unsigned x,unsigned y);
+inline unsigned texel(const std::uint8_t* page,unsigned width,unsigned x,unsigned y){
+    const auto b=page[i4Offset(width,x,y)];return x&1?b&15:b>>4;
+}
+struct AtlasGlyph {
+    const std::uint8_t* image=nullptr;
+    unsigned dimension=0,x=0,y=0,extent=0;
+    explicit operator bool() const {return image!=nullptr;}
+};
+constexpr unsigned originalAtlasGlyphs=351, originalAtlasSide=128, originalAtlasCell=32;
+constexpr unsigned originalAtlasGroups=(originalAtlasGlyphs+15)/16;
+struct OriginalAtlas {
+    alignas(32) std::array<std::uint8_t,originalAtlasSide*originalAtlasSide/2> image{};
+};
+
 struct Registry {
     std::array<Entry,glyphCount+64> entries{};
     unsigned count{};
     std::array<std::uint16_t,2429> hangulCodes{};
     unsigned hangulCodeCount{};
     std::array<bool,95> fullwidthPresent{};
+    std::array<Entry,originalAtlasGlyphs> originalEntries{};
+    std::array<OriginalAtlas,originalAtlasGroups> originalAtlases{};
+    bool originalReady=false;
+    void buildOriginalAtlases(const std::uint8_t* pixels){
+        // Original kana/Latin/symbol pages from the user's BFN only. Pack
+        // into immutable 4x4 sheets with replicated 4px edges, never
+        // thrash one native GPU texture per keyboard character.
+        for(unsigned i=0;i<originalAtlasGlyphs;++i){
+            const unsigned slot=i<300?i:1704+i-300;
+            const auto* source=pixels+slot*originalPageBytes;
+            originalEntries[i]={hash(source,originalPageBytes),std::uint16_t(i)};
+            auto& sheet=originalAtlases[i/16].image;
+            const unsigned x0=(i%4)*originalAtlasCell,y0=((i%16)/4)*originalAtlasCell;
+            for(unsigned y=0;y<32;++y)for(unsigned x=0;x<32;x+=2){
+                const unsigned sy=unsigned(std::clamp(int(y)-4,0,23));
+                const unsigned ax=unsigned(std::clamp(int(x)-4,0,23));
+                const unsigned bx=unsigned(std::clamp(int(x+1)-4,0,23));
+                sheet[i4Offset(originalAtlasSide,x0+x,y0+y)]=
+                    std::uint8_t((texel(source,24,ax,sy)<<4)|texel(source,24,bx,sy));
+            }
+        }
+        std::sort(originalEntries.begin(),originalEntries.end(),[](const Entry& a,const Entry& b){return a.hash<b.hash;});
+        originalReady=true;
+    }
+    AtlasGlyph originalGlyph(const void* page) const {
+        if(!page||!originalReady)return {};
+        const auto h=hash(page,originalPageBytes);
+        const auto it=std::lower_bound(originalEntries.begin(),originalEntries.end(),h,
+            [](const Entry& a,std::uint64_t b){return a.hash<b;});
+        if(it==originalEntries.end()||it->hash!=h)return {};
+        const unsigned i=it->id;
+        const auto& sheet=originalAtlases[i/16].image;
+        const unsigned x=(i%4)*32+4,y=((i%16)/4)*32+4;
+        // Verify every source pixel before trusting a hash or duplicate.
+        const auto* source=static_cast<const std::uint8_t*>(page);
+        for(unsigned sy=0;sy<24;++sy)for(unsigned sx=0;sx<24;++sx)
+            if(texel(source,24,sx,sy)!=texel(sheet.data(),originalAtlasSide,x+sx,y+sy))return {};
+        return {sheet.data(),originalAtlasSide,x,y,24};
+    }
     bool registerBfn(const void* bytes,std::size_t extent) {
         if (!bytes || extent < metadataBytes+originalGlyphs*originalPageBytes) return false;
         const auto* b=static_cast<const std::uint8_t*>(bytes);
@@ -51,6 +105,7 @@ struct Registry {
         // order. Read actual local page hashes; never infer from Shift-JIS text.
         if (count) return true;
         const auto* pixels=b+metadataBytes;
+        buildOriginalAtlases(pixels);
         auto add=[&](unsigned original,unsigned id) {
             if(original>=originalGlyphs || count>=entries.size()) return;
             entries[count++]={hash(pixels+original*originalPageBytes,originalPageBytes),std::uint16_t(id)};
@@ -126,4 +181,32 @@ inline void makePage(unsigned id,unsigned side,std::uint8_t* out) {
     for(unsigned y=0;y<width;++y)for(unsigned x=0;x<width;x+=2)
         out[i4Offset(width,x,y)]=std::uint8_t((sample(x,y)<<4)|sample(x+1,y));
 }
+// 8x8 glyphs per immutable sheet; a character never consumes its own GPU
+// cache slot. Generate on first use and never overwrite a live sheet.
+constexpr unsigned pixelAtlasGroups=(glyphCount+63)/64;
+template<unsigned Side> struct PixelAtlas {
+    static_assert(Side==8||Side==12);
+    static constexpr unsigned cell=Side==8?8:16;
+    static constexpr unsigned dimension=cell*8;
+    alignas(32) std::array<std::uint8_t,dimension*dimension/2> image{};
+    bool ready=false;
+    void build(unsigned group){
+        image.fill(0);
+        std::array<std::uint8_t,128> glyph{};
+        for(unsigned i=0;i<64;++i){
+            makePage(group*64+i,Side,glyph.data());
+            const unsigned x0=(i%8)*cell,y0=(i/8)*cell;
+            for(unsigned y=0;y<cell;y+=8)for(unsigned x=0;x<cell;x+=8)
+                std::memcpy(image.data()+i4Offset(dimension,x0+x,y0+y),
+                            glyph.data()+i4Offset(cell,x,y),32);
+        }
+        ready=true;
+    }
+    AtlasGlyph glyph(unsigned id){
+        if(id>=glyphCount)return {};
+        if(!ready)build(id/64);
+        const unsigned i=id%64;
+        return {image.data(),dimension,(i%8)*cell,(i/8)*cell,Side};
+    }
+};
 } // namespace dusk::native::krmenu

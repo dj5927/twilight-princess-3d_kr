@@ -2,44 +2,53 @@
 // the shadow and the face; the remaining four panes belong to the old scroll.
 namespace {
 namespace prefs = dusk::native::prefs;
+#if defined(DUSK_PICA_GAME_DRAW)
+bool koreanOptions() {return j2dnative::krMenuFontRecognized();}
+#else
+bool koreanOptions() {return false;}
+#endif
 constexpr int pageRows[] = {4,2,6};
 struct Caption {
     const char* text[5];
+    const char* korean=nullptr;
     const char* get() const {
+        if(korean && koreanOptions())return korean;
         const unsigned lang = dComIfGs_getPalLanguage();
         return text[lang < 5 ? lang : 0];
     }
 };
-// Game font bytes, in the same order as the PAL disc.
+// Game font bytes, in the same order as the PAL disc. The extra captions
+// use the recognized JP-KR BFN MAP3 codepoints (not UTF-8). Other fonts
+// keep the original regional captions.
 constexpr Caption tabs[] = {
-    {"Graphics","Grafik","Graphismes","Gr\341ficos","Grafica"},
-    {"Sound","Ton","Son","Sonido","Audio"},
-    {"Controls","Steuerung","Commandes","Controles","Comandi"}
+    {{"Graphics","Grafik","Graphismes","Gr\341ficos","Grafica"},"\x94\xab\x8c\xe7"},
+    {{"Sound","Ton","Son","Sonido","Audio"},"\x8e\xd0\x8c\xac"},
+    {{"Controls","Steuerung","Commandes","Controles","Comandi"},"\x91\x55\x90\xd9"}
 };
 constexpr Caption labels[][6] = {
-    {{"Aspect Ratio","Bildformat","Format d'image","Formato","Formato"},
-     {"Frame Rate","Bildrate","Fr\351quence","Fotogramas","Fotogrammi"},
-     {"Shadows","Schatten","Ombres","Sombras","Ombre"},
-     {"Show FPS","FPS anzeigen","Afficher FPS","Mostrar FPS","Mostra FPS"}},
-    {{"Volume","Lautst\344rke","Volume","Volumen","Volume"},
-     {"Output","Ausgabe","Sortie","Salida","Uscita"}},
-    {{"Gyro Aim","Gyro-Zielen","Vis\351e gyro","Apuntar con giro","Mira giroscopio"},
-     {"Lock-on Gyro","Gyro bei Fokus","Gyro en ciblage","Giro al fijar","Giro aggancio"},
-     {"Gyro Sensitivity","Gyro-Empfindl.","Sensibilit\351 gyro","Sensib. giroscopio","Sensib. giroscopio"},
-     {"C Stick Sensitivity","C-Stick-Tempo","Sensib. stick C","Sensib. C-Stick","Sensib. stick C"},
-     {"Invert C Stick","C-Stick umkehren","Inverser stick C","Invertir C-Stick","Inverti stick C"},
-     {"Lock-on Type","Fokus","Vis\351e","Fijar blanco","Aggancio"}}
+    {{{"Aspect Ratio","Bildformat","Format d'image","Formato","Formato"},"\x94\xab\x8c\xe7 \x8d\xef\x90\xb0"},
+     {{"Frame Rate","Bildrate","Fr\351quence","Fotogramas","Fotogrammi"},"\x94\x60\x8c\x58\x90\xd1"},
+     {{"Shadows","Schatten","Ombres","Sombras","Ombre"},"\x89\x76\x8c\xb0\x90\xd8"},
+     {{"Show FPS","FPS anzeigen","Afficher FPS","Mostrar FPS","Mostra FPS"},"FPS \x94\x44\x8f\x62"}},
+    {{{"Volume","Lautst\344rke","Volume","Volumen","Volume"},"\x90\xbb\x8c\x4d"},
+     {{"Output","Ausgabe","Sortie","Salida","Uscita"},"\x92\x82\x8c\x61"}},
+    {{{"Gyro Aim","Gyro-Zielen","Vis\351e gyro","Apuntar con giro","Mira giroscopio"},"\x90\xd8\x90\xca\x8c\x6d \x91\x55\x91\x77"},
+     {{"Lock-on Gyro","Gyro bei Fokus","Gyro en ciblage","Giro al fijar","Giro aggancio"},"\x88\xeb\x91\x43 \x91\x55\x91\x77 \x90\xd8\x90\xca\x8c\x6d"},
+     {{"Gyro Sensitivity","Gyro-Empfindl.","Sensibilit\351 gyro","Sensib. giroscopio","Sensib. giroscopio"},"\x90\xd8\x90\xca\x8c\x6d \x88\xa6\x8b\x54"},
+     {{"C Stick Sensitivity","C-Stick-Tempo","Sensib. stick C","Sensib. C-Stick","Sensib. stick C"},"C \x8f\x59\x93\xbb \x88\xa6\x8b\x54"},
+     {{"Invert C Stick","C-Stick umkehren","Inverser stick C","Invertir C-Stick","Inverti stick C"},"C \x8f\x59\x93\xbb \x8d\x7c\x90\xfa"},
+     {{"Lock-on Type","Fokus","Vis\351e","Fijar blanco","Aggancio"},"\x88\xeb\x91\x43 \x91\x55\x91\x77 \x8d\x86\x8f\x63"}}
 };
-constexpr Caption onOff[] = {{"Off","Aus","Non","No","No"},{"On","Ein","Oui","S\355","S\354"}};
-constexpr Caption yesNo[] = {{"No","Nein","Non","No","No"},{"Yes","Ja","Oui","S\355","S\354"}};
-constexpr Caption shade[] = {{"Off","Aus","Sans","Apagadas","Disattivate"},
-                             {"Simple","Einfach","Simples","Simples","Semplici"},
-                             {"Normal","Normal","Normales","Normales","Normali"}};
-constexpr Caption stereoMix = {"Stereo","Stereo","St\351r\351o","Est\351reo","Stereo"};
-constexpr Caption target[] = {{"Hold","Halten","Maintenir","Mantener","Tieni"},
-                              {"Switch","Umschalten","Appuyer","Alternar","Premi"}};
-constexpr Caption back = {"Back","Zur\374ck","Retour","Volver","Indietro"};
-constexpr Caption failed = {"SD write failed","SD-Fehler","Erreur SD","Error de SD","Errore SD"};
+constexpr Caption onOff[] = {{{"Off","Aus","Non","No","No"},"\x89\xf2\x89\x82"},{{"On","Ein","Oui","S\355","S\354"},"\x92\xcf\x89\x82"}};
+constexpr Caption yesNo[] = {{{"No","Nein","Non","No","No"},"\x8f\xc4\x8a\xcd\x90\x5f"},{{"Yes","Ja","Oui","S\355","S\354"},"\x90\x58"}};
+constexpr Caption shade[] = {{{"Off","Aus","Sans","Apagadas","Disattivate"},"\x89\xf2\x89\x82"},
+                             {{"Simple","Einfach","Simples","Simples","Semplici"},"\x88\xa1\x8a\xda"},
+                             {{"Normal","Normal","Normales","Normales","Normali"},"\x8d\xb6\x93\x8b"}};
+constexpr Caption stereoMix = {{"Stereo","Stereo","St\351r\351o","Est\351reo","Stereo"},"\x8f\x59\x93\x76\x8c\x58\x90\x5f"};
+constexpr Caption target[] = {{{"Hold","Halten","Maintenir","Mantener","Tieni"},"\x8a\xa7\x8c\xa1\x89\x82"},
+                              {{"Switch","Umschalten","Appuyer","Alternar","Premi"},"\x90\xfa\x94\xad"}};
+constexpr Caption back = {{"Back","Zur\374ck","Retour","Volver","Indietro"},"\x8b\x79\x8c\x6d"};
+constexpr Caption failed = {{"SD write failed","SD-Fehler","Erreur SD","Error de SD","Errore SD"},"SD \x90\xf8\x90\xe3 \x8f\x66\x93\xce"};
 constexpr const char* axes[] = {"","X","Y","X + Y"};
 void optionSound(u32 id) {
     Z2GetAudioMgr()->seStart(id,NULL,0,0,1.f,1.f,-1.f,-1.f,0);
@@ -55,7 +64,7 @@ void dMenu_Option_c::nativeRefresh() {
     const char* values[][6] = {
         {s.classic ? "4:3" : "5:3", s.unlocked ? "60 FPS" : "30 FPS",
          shade[s.shadows].get(), onOff[s.counter].get()},
-        {percent[0], s.mono ? "Mono" : stereoMix.get()},
+        {percent[0], s.mono ? (koreanOptions()?"\x8c\xee\x8a\x8b":"Mono") : stereoMix.get()},
         {onOff[s.aim].get(),yesNo[s.lockGyro].get(),percent[1],percent[2],s.invert ? axes[s.invert] : onOff[0].get(),
          target[field_0x3e4 != 0].get()}
     };

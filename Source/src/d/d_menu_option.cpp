@@ -40,6 +40,9 @@
 #if defined(DUSK_TARGET_3DS)
 #include "../../platforms/3ds/runtime/player_options.hpp"
 #include "helpers/native_effects.h"
+#if defined(DUSK_PICA_GAME_DRAW)
+namespace j2dnative {bool krMenuFontRecognized();}
+#endif
 #include "d_menu_option_3ds.inc"
 #endif
 

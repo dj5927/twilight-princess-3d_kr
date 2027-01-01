@@ -1,5 +1,8 @@
 #include "helpers/platform_features.h"
 #include "d/dolzel.h" // IWYU pragma: keep
+#if defined(DUSK_PICA_GAME_DRAW)
+namespace j2dnative {bool setKrMenuLayout(bool);bool setKrNameLayout(bool);}
+#endif
 
 #include "d/d_name.h"
 #include "JSystem/J2DGraph/J2DTextBox.h"
@@ -2139,5 +2142,13 @@ void dDlst_NameIN_c::draw() {
     }
 
     J2DGrafContext* graf_ctx = dComIfGp_getCurrentGrafPort();
+#if defined(DUSK_PICA_GAME_DRAW)
+    const bool priorLayout=j2dnative::setKrMenuLayout(false);
+    const bool priorName=j2dnative::setKrNameLayout(true);
+#endif
     NameInScr->draw(0.0f, 0.0f, graf_ctx);
+#if defined(DUSK_PICA_GAME_DRAW)
+    j2dnative::setKrNameLayout(priorName);
+    j2dnative::setKrMenuLayout(priorLayout);
+#endif
 }

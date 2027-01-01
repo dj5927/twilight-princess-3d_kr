@@ -7405,7 +7405,7 @@ static void mDoExt_initFontCommon(JUTFont** mDoExt_font_p, ResFONT** mDoExt_resf
                  (unsigned long)(u32)(*mDoExt_resfont)->numBlocks, (unsigned long)actualCount);
 #if defined(DUSK_PICA_GAME_DRAW)
     if (dusk::native::krmenu::registry.registerBfn(*mDoExt_resfont, resourceSize))
-        OSReport("Native KR menu font: Galmuri7/11 available for %s; original dialogue preserved\n",param_3);
+        OSReport("Native KR font: Galmuri7/11 available for %s; authored dialogue layout preserved\n",param_3);
 #endif
 #endif
     if (param_5 == 0) {
