@@ -1,6 +1,9 @@
 #include "JSystem/JSystem.h" // IWYU pragma: keep
 
 #include "JSystem/JUtility/JUTResFont.h"
+#ifdef DUSK_TARGET_3DS
+#include "helpers/bfn_blocks.h"
+#endif
 #include "JSystem/JKernel/JKRHeap.h"
 #include "JSystem/JSupport/JSupport.h"
 #include "JSystem/JUtility/JUTAssert.h"
@@ -118,6 +121,9 @@ bool JUTResFont::protected_initiate(const ResFONT* pFont, JKRHeap* pHeap) {
         return false;
     }
     mResFont = pFont;
+#ifdef DUSK_TARGET_3DS
+    if (!dusk::bfn::blockCount(pFont, pFont->filesize)) return false;
+#endif
     mValid = true;
 
     countBlock();
@@ -153,7 +159,12 @@ void JUTResFont::countBlock() {
     mMap1BlockNum = 0;
 
     u8* pData = (u8*)&mResFont->data;
-    for (u32 i = 0; i < mResFont->numBlocks; i++) {
+#ifdef DUSK_TARGET_3DS
+    const auto count = dusk::bfn::blockCount(mResFont, mResFont->filesize);
+#else
+    const auto count = (u32)mResFont->numBlocks;
+#endif
+    for (u32 i = 0; i < count; i++) {
         switch (((BlockHeader*)pData)->magic) {
         case 'WID1':
             mWid1BlockNum++;
@@ -187,7 +198,12 @@ void JUTResFont::setBlock() {
     mMaxCode = -1;
 
     BlockHeader* data = (BlockHeader*)mResFont->data;
-	for (u32 i = 0; i < mResFont->numBlocks; i++) {
+#ifdef DUSK_TARGET_3DS
+    const auto count = dusk::bfn::blockCount(mResFont, mResFont->filesize);
+#else
+    const auto count = (u32)mResFont->numBlocks;
+#endif
+    for (u32 i = 0; i < count; i++) {
 		switch (data->magic) {
         case 'INF1': {
             mInf1Ptr = (ResFONT::INF1*)data;

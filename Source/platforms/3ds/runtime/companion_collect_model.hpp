@@ -156,7 +156,7 @@ constexpr float WRAP_W = X1 - X0 - 36;
 constexpr float READER_HEAD = TOP + 28;          // title row top
 constexpr float READER_BOX_Y0 = READER_HEAD + 28, READER_BOX_Y1 = Y1 - 2;
 constexpr float READER_TEXT_BOTTOM = READER_BOX_Y1 - 6;
-constexpr float READER_LINE_H = 20.533f;         // 11 px
+constexpr float READER_LINE_H = 29.866f;         // 16 px
 constexpr float READER_VIEW_H = READER_TEXT_BOTTOM - READER_BOX_Y0 - 12;
 constexpr float MSG_ICON = 17, MSG_SLOT = 19;    // inline icon and the width it takes
 // Slop before a pressed row turns into a scroll (companion_touch.cpp).

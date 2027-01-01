@@ -23,8 +23,9 @@ struct Assets {
 Assets& assets();
 
 // Text tiers: exact divisions of the font's 24-pixel cells at k = 15/28.
-constexpr float TEXT_S = 14.933f;  // 8 px
-constexpr float TEXT_M = 22.4f;    // 12 px
+constexpr float TEXT_TINY = 14.933f; // 8 px: compact shortcut markers only
+constexpr float TEXT_S = 22.4f;      // 12 px: readable UI and description text
+constexpr float TEXT_M = 29.866f;    // 16 px: headings
 
 // Fixed geometry, shared with the touch logic.
 namespace layout {

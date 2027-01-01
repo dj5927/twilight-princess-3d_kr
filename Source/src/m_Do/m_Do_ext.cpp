@@ -16,6 +16,9 @@
 #include "JSystem/JKernel/JKRExpHeap.h"
 #include "JSystem/JKernel/JKRSolidHeap.h"
 #include "JSystem/JUtility/JUTCacheFont.h"
+#ifdef DUSK_TARGET_3DS
+#include "helpers/bfn_blocks.h"
+#endif
 #include "JSystem/JUtility/JUTResFont.h"
 #include "Z2AudioLib/Z2Creature.h"
 #include "d/d_com_inf_game.h"
@@ -7392,6 +7395,14 @@ static void mDoExt_initFontCommon(JUTFont** mDoExt_font_p, ResFONT** mDoExt_resf
     JUT_ASSERT_MSG(7142, *mDoExt_resfont == NULL, "mDoExt_resfont == 0");
     *mDoExt_resfont = (ResFONT*)JKRGetResource('ROOT', param_3, param_4);
     JUT_ASSERT_MSG(7144, *mDoExt_resfont != NULL, "mDoExt_resfont != 0");
+#ifdef DUSK_TARGET_3DS
+    const auto resourceSize = *mDoExt_resfont && param_4 ? param_4->getExpandedResSize(*mDoExt_resfont) : 0;
+    const auto actualCount = resourceSize != u32(-1) ? dusk::bfn::blockCount(*mDoExt_resfont, resourceSize) : 0;
+    if (!actualCount) OSPanic(__FILE__, __LINE__, "Invalid BFN resource: %s (%lu bytes)", param_3, (unsigned long)resourceSize);
+    if (actualCount != (u32)(*mDoExt_resfont)->numBlocks)
+        OSReport("Native BFN: %s declared %lu blocks, actual %lu; using bounded block chain\n", param_3,
+                 (unsigned long)(u32)(*mDoExt_resfont)->numBlocks, (unsigned long)actualCount);
+#endif
     if (param_5 == 0) {
         u32 cacheSize = JUTCacheFont::calcCacheSize(param_7, param_6);
         JUTCacheFont* cacheFont = JKR_NEW_ARGS (param_2, 0) JUTCacheFont(*mDoExt_resfont, cacheSize, param_2);

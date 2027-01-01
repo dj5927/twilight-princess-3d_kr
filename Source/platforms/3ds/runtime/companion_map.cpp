@@ -740,7 +740,7 @@ void zoomPlate(float x0, float x1, bool plus, bool enabled) {
     }
 }
 constexpr float BTN_BASELINE = (BTN_Y0 + BTN_Y1) * 0.5f + 6;
-constexpr float BTN_FONT = TEXT_S * 1.18f;
+constexpr float BTN_FONT = TEXT_TINY * 1.18f;
 void ooccooButton(const Snapshot& s) {
     const MapSnapshot& m = s.map;
     if (!m.ooccoo) {
@@ -760,7 +760,7 @@ void mapButtons(const Snapshot& s) {
     zoomPlate(ZOOM_IN_X0, ZOOM_IN_X1, true, m.canZoomIn);
     tabPlate(RESET_X0, BTN_Y0, RESET_X1, BTN_Y1, m.viewMoved);
     const bool kr = native::words::language == native::words::korean;
-    const float size = kr ? TEXT_S : BTN_FONT;
+    const float size = kr ? fittedTextSize(TEXT_S, TEXT_TINY, RESET_X1 - RESET_X0 - 6, "Reset") : BTN_FONT;
     const float base = kr ? centeredTextBaseline((BTN_Y0 + BTN_Y1) * 0.5f, size) : BTN_BASELINE;
     drawText("Reset", (RESET_X0 + RESET_X1) * 0.5f, base, size,
              m.viewMoved ? TEXT_TAB_ACTIVE : kr ? TEXT_MAIN : TEXT_DIM, alignCenter);
@@ -771,7 +771,7 @@ void mapCaption(const Snapshot& s) {
         return;
     }
     const float w = textWidth(s.ui.message, TEXT_S);
-    fillRect(CAPTION_X - 4, CAPTION_Y - 12, CAPTION_X + w + 4, CAPTION_Y + 4, CHIP);
+    fillRect(CAPTION_X - 4, CAPTION_Y - 21, CAPTION_X + w + 4, CAPTION_Y + 4, CHIP);
     drawText(s.ui.message, CAPTION_X, CAPTION_Y, TEXT_S, s.ui.messageWarn ? TEXT_WARN : TEXT_MAIN);
 }
 void placeholder(const char* text) {

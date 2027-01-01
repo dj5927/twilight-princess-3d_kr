@@ -145,7 +145,7 @@ void ammoChip(int ammo, float cx, float bottom, float digitH) {
 float denyAlpha(int frames) { return 255.0f * float(frames) / 14.0f; }
 
 namespace {
-// Text never goes below 8 px: what still overflows at TEXT_S is cut with "...".
+// Main text never goes below 12 px: what still overflows at TEXT_S is cut with "...".
 const char* fitOrCut(const char* text, float size, float maxW, char* buf, int cap) {
     return cutText(text, size, maxW, buf, cap);
 }
@@ -167,14 +167,14 @@ void topBar(const Snapshot& s) {
     char fps[16];
     std::snprintf(fps, sizeof(fps), "%d FPS", int(s.fps + 0.5f));
     const Rgba fpsColor = s.fps >= 28 ? rgba(150, 214, 120) : s.fps >= 20 ? rgba(244, 186, 84) : rgba(224, 80, 64);
-    if (s.fps >= 0) drawText(fps, 8, 20, TEXT_S, fpsColor);
+    if (s.fps >= 0) drawText(fps, 8, 20, TEXT_TINY, fpsColor);
     // The release being played, where the companion shows the battery.
-    drawText(s.release, W - 6, 20, TEXT_S, TEXT_DIM, alignRight);
+    drawText(s.release, W - 6, 20, TEXT_TINY, TEXT_DIM, alignRight);
     if (s.meter == Meter::none) {
         return;
     }
     // Oxygen or lantern oil (companion.cpp:288-369), shortened to clear the release name.
-    const float laneX0 = WX0, laneX1 = std::min(WX1, W - 6 - textWidth(s.release, TEXT_S) - 10);
+    const float laneX0 = WX0, laneX1 = std::min(WX1, W - 6 - textWidth(s.release, TEXT_TINY) - 10);
     float x0 = laneX0;
     const float cy = 14, barH = 14;
     if (s.meter == Meter::oil) {
@@ -216,11 +216,11 @@ void tabs(const Snapshot& s) {
                   mirrorY);
     }
     const bool kr = native::words::language == native::words::korean;
-    // Retain the original 8 physical pixels; Galmuri7 is drawn on its
-    // native grid. All tabs share one baseline.
-    float size = TEXT_S;
+    // Use the 12-pixel Galmuri11 face for prominent Korean tabs.
+    // Allow the longer English collection label to fit its original plate.
+    float size = kr ? TEXT_S : TEXT_TINY;
     for (int i = 0; i < 3; ++i) {
-        size = std::min(size, fittedTextSize(size, TEXT_S, TAB_W - 12, TAB_NAME[i]));
+        size = std::min(size, fittedTextSize(size, TEXT_TINY, TAB_W - 12, TAB_NAME[i]));
     }
     for (int i = 0; i < 3; ++i) {
         const bool active = int(s.ui.page) == i;
@@ -233,9 +233,9 @@ void tabs(const Snapshot& s) {
     }
 }
 
-// Corner box label, size 12 in the companion; 8 px here.
+// Corner box labels must fit the fixed 45-pixel plate.
 void cornerLabel(const char* text, float x0, float y0, bool enabled) {
-    drawText(text, x0 + 8, y0 + 19, TEXT_S, enabled ? TEXT_MAIN : TEXT_DIM);
+    drawFit(text, x0 + 8, y0 + 22, CORNER - 16, enabled ? TEXT_MAIN : TEXT_DIM);
 }
 
 void equipFrame(const Snapshot& s, int b, float x0, float y0, float x1, float y1) {
@@ -276,7 +276,7 @@ void slotCorner(const Snapshot& s, int i) {  // i 0 = I, 1 = II
     beveledButton(x0, y0, x1, y1, lit);
     cornerLabel(i == 0 ? "I" : "II", x0, y0, lit);
     if (lit && bs.usable && !bs.borrowed && !s.menuOpen)
-        drawText(i == 0 ? "ZL+X" : "ZL+Y", x1-6, y0+19, TEXT_S, TEXT_MAIN, alignRight);
+        drawText(i == 0 ? "ZL+X" : "ZL+Y", x1-6, y0+22, TEXT_TINY, TEXT_MAIN, alignRight);
     const float pin = CORNER * (0.07f * s.ui.press[b] - 0.05f * s.ui.pop[b]);
     if (bs.item != NO_ITEM && !s.xyHidden) {
         const float sz = 0.62f * CORNER - pin;
@@ -351,9 +351,9 @@ void xyButton(const Snapshot& s, int xy) {
     if (s.wolf && !s.menuOpen && s.actionText[xy][0]) {
         const float width = textWidth(s.actionText[xy], TEXT_S);
         const float size = width > BTN-4 ? TEXT_S * (BTN-4) / width : TEXT_S;
-        drawTextOutlined(s.actionText[xy], cx, cy + 5, size, rgba(255, 255, 255), rgba(0, 0, 0, 192), 1, alignCenter);
+        drawTextOutlined(s.actionText[xy], cx, centeredTextBaseline(cy, size), size, rgba(255, 255, 255), rgba(0, 0, 0, 192), 1, alignCenter);
     }
-    drawText(xy == 0 ? "X" : "Y", bx + 6, by + 13, TEXT_S, lit ? TEXT_MAIN : TEXT_DIM, alignCenter);
+    drawText(xy == 0 ? "X" : "Y", bx + 7, by + 16, TEXT_TINY, lit ? TEXT_MAIN : TEXT_DIM, alignCenter);
     if (equipMode(s)) {
         drawRing(cx, cy, radius, 3, s.ui.hotTarget == xy ? RING_HOT : SLOT_FRAME);
     }
@@ -424,7 +424,7 @@ void contextTab(const Snapshot& s) {
         const float cx = (CTX_X0 + CTX_X1) * 0.5f, cy = (CTX_Y0 + CTX_Y1) * 0.5f;
         if (native::words::language == native::words::korean && textWidth(label, TEXT_S) <= 80)
             drawText(label, cx, centeredTextBaseline(cy, TEXT_S), TEXT_S, clickable ? TEXT_TAB_ACTIVE : TEXT_MAIN, alignCenter);
-        else drawFit(label, cx, cy + 5, 80, clickable ? TEXT_TAB_ACTIVE : TEXT_DIM, alignCenter);
+        else drawFit(label, cx, centeredTextBaseline(cy, TEXT_S), 80, clickable ? TEXT_TAB_ACTIVE : TEXT_DIM, alignCenter);
     }
 }
 
@@ -459,7 +459,7 @@ void infoBox(const Snapshot& s) {
         if (s.vessel) {
             std::snprintf(text, sizeof(text), "%d / %d", s.vesselHave, s.vesselNeed);
             drawText("Tears", 38, 280 + dy, TEXT_S, TEXT_DIM, alignCenter);
-            drawText(text, 38, 312 + dy, TEXT_M, TEXT_ACCENT, alignCenter);
+            drawText(text, 38, 312 + dy, fittedTextSize(TEXT_M, TEXT_TINY, 78, text), TEXT_ACCENT, alignCenter);
         } else {
             if (s.dungeonItems) {
                 icon(ITEM_MAP, 24 - 15.5f, 278 - 15.5f + dy, 31, s.hasMap ? 1 : 0.22f);
@@ -502,9 +502,9 @@ void infoBox(const Snapshot& s) {
                 std::snprintf(line2, sizeof(line2), "%s", best + 1);
             }
         }
-        drawFit(line1, cx, 324 + dy, maxW, TEXT_DIM, alignCenter);
+        drawFit(line1, cx, 325 + dy, maxW, TEXT_MAIN, alignCenter);
         if (line2[0]) {
-            drawFit(line2, cx, 340 + dy, maxW, TEXT_DIM, alignCenter);
+            drawFit(line2, cx, 348 + dy, maxW, TEXT_MAIN, alignCenter);
         }
         break;
     }
@@ -523,7 +523,7 @@ void infoBox(const Snapshot& s) {
                 }
             }
             std::snprintf(text, sizeof(text), "%d/%d", have[r], max[r]);
-            drawText(text, 33, y + 22, TEXT_S, TEXT_MAIN);
+            drawText(text, 33, y + 25, fittedTextSize(TEXT_S, TEXT_TINY, 55, text), TEXT_MAIN);
         }
         break;
     }
@@ -593,9 +593,9 @@ void itemReader(const Snapshot& s) {
     float clip[4];
     getClip(clip);
     setClip(bx0, by0 + 6, bx1, by1 - 6);
-    // Word-wrapped body, 8 px text, 12 px pitch.
-    const float maxW = bx1 - bx0 - 24, pitch = 22.4f;
-    float y = by0 + 22 - float(s.ui.bodyScroll);
+    // Word-wrapped body, 12 px text, 16 px pitch.
+    const float maxW = bx1 - bx0 - 24, pitch = 29.866f;
+    float y = by0 + 28 - float(s.ui.bodyScroll);
     char line[160];
     const char* p = s.readerBody;
     while (*p) {

@@ -2,6 +2,9 @@
 #include "helpers/native_texobj.h"
 
 #include "JSystem/JUtility/JUTCacheFont.h"
+#ifdef DUSK_TARGET_3DS
+#include "helpers/bfn_blocks.h"
+#endif
 #include "JSystem/JUtility/JUTException.h"
 #include "JSystem/JUtility/JUTAssert.h"
 #include "JSystem/JUtility/JUTConsole.h"
@@ -79,7 +82,13 @@ int JUTCacheFont::getMemorySize(ResFONT const* p_font, u16* o_widCount, u32* o_w
     u32 maxGlyTexSize = 0;
 
     u8* fontInf = (u8*)p_font->data;
-    for (int i = 0; i < (int)p_font->numBlocks; i++) {
+#ifdef DUSK_TARGET_3DS
+    const auto count = dusk::bfn::blockCount(p_font, p_font->filesize);
+    if (!count) return 0;
+#else
+    const auto count = (u32)p_font->numBlocks;
+#endif
+    for (u32 i = 0; i < count; i++) {
         u32 blkMagic = ((BlockHeader*)fontInf)->magic;
         u32 blkSize  = ((BlockHeader*)fontInf)->size;
         switch (blkMagic) {
@@ -163,8 +172,8 @@ bool JUTCacheFont::internal_initiate(ResFONT const* p_fontRes, void* param_1, u3
 
     mResFont = p_fontRes;
     mValid = true;
-    getMemorySize(p_fontRes, &mWid1BlockNum, &mTotalWidSize, &mGly1BlockNum, &mTotalGlySize,
-                  &mMap1BlockNum, &mTotalMapSize, &mMaxSheetSize);
+    if (!getMemorySize(p_fontRes, &mWid1BlockNum, &mTotalWidSize, &mGly1BlockNum, &mTotalGlySize,
+                  &mMap1BlockNum, &mTotalMapSize, &mMaxSheetSize)) return false;
 
     if (!allocArea(param_1, param_2, param_3)) {
         return false;
@@ -266,7 +275,12 @@ void JUTCacheFont::setBlock() {
     mMaxCode = 0xffff;
     const u8* pData = (const u8*)mResFont->data;
 
-    for (int i = 0; i < (int)mResFont->numBlocks; i++) {
+#ifdef DUSK_TARGET_3DS
+    const auto count = dusk::bfn::blockCount(mResFont, mResFont->filesize);
+#else
+    const auto count = (u32)mResFont->numBlocks;
+#endif
+    for (u32 i = 0; i < count; i++) {
         u32 blkMagic = ((BlockHeader*)pData)->magic;
         u32 blkSize  = ((BlockHeader*)pData)->size;
         u32 u;

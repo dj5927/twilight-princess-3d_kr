@@ -80,7 +80,7 @@ void drawScroll(const CollectSnapshot& c, float x, float y, float size, float op
     }
 }
 
-// Text never shrinks below TEXT_S (8 px): what does not fit is cut with "...".
+// Main text uses TEXT_S (12 px): what does not fit is cut with "...".
 void textFit(const char* text, float x, float baseline, float size, float maxW, Rgba color,
              TextAlign align = alignLeft) {
     if (!text || !text[0]) {
@@ -141,7 +141,7 @@ void backPlate(float x, float y) {
     } else {
         fillRect(x, y, x + BACK_W, y + BACK_H, rgba(214, 206, 186));
     }
-    drawText("< Back", x + BACK_W * 0.5f, y + BACK_H * 0.5f + 5, TEXT_S, TEXT_TAB_ACTIVE, alignCenter);
+    drawText("< Back", x + BACK_W * 0.5f, centeredTextBaseline(y + BACK_H * 0.5f, TEXT_S), TEXT_S, TEXT_TAB_ACTIVE, alignCenter);
 }
 
 // Section identity on the right, right-aligned before its icon; the Back plate
@@ -205,7 +205,7 @@ void counterGrid(const Snapshot& s, const Overview& o) {
             }
             break;
         }
-        drawText(text, ix + iconSize + pad, r[1] + ROW_H * 0.5f + 5, TEXT_S, TEXT_MAIN);
+        drawText(text, ix + iconSize + pad, centeredTextBaseline(r[1] + ROW_H * 0.5f, TEXT_S), TEXT_S, TEXT_MAIN);
     }
 }
 
@@ -218,7 +218,7 @@ void scentAndShadows(const CollectSnapshot& c, const Overview& o) {
     const bool scent = c.scent < 5;
     drawArt(c, ART_SCENT + (scent ? c.scent : 0), x0 + 10, iy, sIcon, scent ? 1.0f : DIM);
     const float scentX = x0 + 10 + sIcon + 6;
-    textFit(scent && c.scentName[0] ? c.scentName : "-", scentX, rowY + ROW_H * 0.5f + 5, TEXT_S,
+    textFit(scent && c.scentName[0] ? c.scentName : "-", scentX, centeredTextBaseline(rowY + ROW_H * 0.5f, TEXT_S), TEXT_S,
             x0 + half - 6 - scentX, TEXT_MAIN);
 
     const float fx0 = x0 + half + CELL_GAP;
@@ -229,8 +229,8 @@ void scentAndShadows(const CollectSnapshot& c, const Overview& o) {
         std::snprintf(count, sizeof(count), "%d/%d", c.maskHave, c.maskTotal);
     }
     const float countX = x1 - 10 - textWidth(count, TEXT_S);
-    textFit(label, fx0 + 10, rowY + 19, TEXT_S, countX - 8 - (fx0 + 10), c.mask ? TEXT_MAIN : TEXT_DIM);
-    drawText(count, countX, rowY + 19, TEXT_S, c.mask ? TEXT_ACCENT : TEXT_DIM);
+    textFit(label, fx0 + 10, rowY + 23, TEXT_S, countX - 8 - (fx0 + 10), c.mask ? TEXT_MAIN : TEXT_DIM);
+    drawText(count, countX, rowY + 23, TEXT_S, c.mask ? TEXT_ACCENT : TEXT_DIM);
     const float bx0 = fx0 + 10, bx1 = x1 - 10;
     fillRect(bx0, rowY + 26, bx1, rowY + 38, BAR_BG);
     if (c.mask != 0 && c.maskHave > 0 && c.maskTotal > 0) {
@@ -494,7 +494,7 @@ void drawReader(const CollectSnapshot& c, int view, float x0, float y0, float x1
         const char* limit = c.body + sizeof(c.body);
         for (int i = 0; i < c.bodyLines && p < limit; ++i) {
             const char* e = lineEnd(p, limit);
-            const float ly = by0 + 22 + float(i) * READER_LINE_H - scroll;
+            const float ly = by0 + 28 + float(i) * READER_LINE_H - scroll;
             if (ly > by0 - READER_LINE_H && ly < textBottom + READER_LINE_H) {
                 const bool hang = c.bodyHang[i >> 5] >> (i & 31) & 1;
                 bodyLine(c, p, e, x0 + 16 + (hang ? MSG_SLOT : 0), ly);
