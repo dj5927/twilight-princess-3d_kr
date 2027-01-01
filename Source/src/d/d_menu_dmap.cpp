@@ -1,3 +1,4 @@
+#include "helpers/kr_text_scope.h"
 #include "d/dolzel.h" // IWYU pragma: keep
 #include "helpers/native_gx_free.h"
 #include "helpers/platform_features.h"
@@ -1006,6 +1007,9 @@ void dMenu_DmapBg_c::dMapBgWide() {
 }
 
 void dMenu_DmapBg_c::draw() {
+#if defined(DUSK_PICA_GAME_DRAW)
+    j2dnative::ScopedKrText krText(j2dnative::KrTextScope::map);
+#endif
     #if TARGET_PC && !defined(DUSK_TARGET_3DS)
     dMapBgWide();
 

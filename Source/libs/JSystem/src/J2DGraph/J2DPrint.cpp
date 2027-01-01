@@ -10,7 +10,7 @@
 #include "JSystem/J2DGraph/J2DNative.h"
 #include <algorithm>
 #include <cmath>
-namespace j2dnative {float menuFontPixelHeight(float);float menuFontPixelWidth(float);bool krMenuFontEnabled();bool krMenuFontAvailable();bool krDialogueFontActive();bool setKrMenuLayout(bool);bool krMenuHangulCode(unsigned);unsigned krMenuSelectedFace();unsigned setKrMenuFace(unsigned);float krMenuAsciiAdvance(unsigned,unsigned);}
+namespace j2dnative {float menuFontPixelHeight(float);float menuFontPixelWidth(float);bool krMenuFontEnabled();bool krMenuFontAvailable();bool krDialogueFontFitAllowed();bool krFixedFontActive();bool setKrMenuLayout(bool);bool krMenuHangulCode(unsigned);unsigned krMenuSelectedFace();unsigned setKrMenuFace(unsigned);float krMenuAsciiAdvance(unsigned,unsigned);}
 #endif
 
 DUSK_GAME_DATA char* J2DPrint::mStrBuff;
@@ -167,7 +167,8 @@ void J2DPrint::printReturn(char const* pString, f32 param_1, f32 param_2,
         const float originalX=mFontSizeX, originalY=mFontSizeY;
         const float originalChars=mCharSpacing, originalLines=mLineSpacing;
         bool resized=false;
-        if (priorLayout && !layered && j2dnative::krMenuFontAvailable() && mFont->getFontType()==2 &&
+        const bool dialogueFit=j2dnative::krDialogueFontFitAllowed();
+        if (priorLayout && !layered && (j2dnative::krMenuFontAvailable()||dialogueFit) && mFont->getFontType()==2 &&
             mFont->getCellWidth()==24 && mFont->getCellHeight()==24 &&
             length && param_1>0 && param_2>0 && originalX>0 && originalY>0) {
             const float pixelX=j2dnative::menuFontPixelWidth(1.0f),pixelY=j2dnative::menuFontPixelHeight(1.0f);
@@ -175,7 +176,9 @@ void J2DPrint::printReturn(char const* pString, f32 param_1, f32 param_2,
             while(lines<256&&local_2b0[lines]!=0xffff)++lines;
             if(pixelX>0.01f&&pixelY>0.01f&&lines){
                 j2dnative::setKrMenuLayout(true);
-                for(const unsigned side:{12u,8u}){
+                const unsigned faces[2]={dialogueFit?15u:12u,dialogueFit?0u:8u};
+                for(const unsigned side:faces){
+                    if(!side)continue;
                     j2dnative::setKrMenuFace(side);
                     mFontSizeX=float(side)/pixelX;mFontSizeY=float(side)/pixelY;
                     mCharSpacing=0;
@@ -190,7 +193,12 @@ void J2DPrint::printReturn(char const* pString, f32 param_1, f32 param_2,
                         newW=std::max(newW,float(local_2b0[newLines]));++newLines;
                     }
                     if(newLines==lines&&newW<=param_1&&h<=param_2+0.5f){
-                        var_f31=h;dVar12=ascent;resized=true;break;
+                        var_f31=h;dVar12=ascent;resized=true;
+                        if(dialogueFit){
+                            static bool said=false;
+                            if(!said){said=true;OSReport("Native KR dialogue: fitted exact 15px Galmuri14, original line count retained\n");}
+                        }
+                        break;
                     }
                 }
                 if(!resized){
@@ -239,9 +247,9 @@ void J2DPrint::printReturn(char const* pString, f32 param_1, f32 param_2,
         field_0x24 = mCursorH;
         field_0x28 = mCursorV;
 #if defined(DUSK_PICA_GAME_DRAW)
-        // Dialogue uses bitmap substitution only; never resize/reflow an
-        // incrementally revealed line or alter the game message positioning.
-        if(priorLayout && j2dnative::krDialogueFontActive())
+        // Dialogue, HUD and map use native-size bitmap substitution only;
+        // keep the original positions, line count and control codes.
+        if(priorLayout && j2dnative::krFixedFontActive())
             j2dnative::setKrMenuLayout(true);
 #endif
         parse((u8*)pString, length, param_1, local_2b0, size, alpha, true);

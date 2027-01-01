@@ -11,14 +11,14 @@ static unsigned sample(const std::uint8_t* page,unsigned width,unsigned x,unsign
 int main(){
     assert(hangulSlot(0)==300&&hangulSlot(1403)==1703&&hangulSlot(1404)==1755&&hangulSlot(2349)==2700);
     std::array<std::uint8_t,128> out;
-    for(unsigned id=0;id<glyphCount;++id)for(unsigned side:{8u,12u}) {
+    for(unsigned id=0;id<glyphCount;++id)for(unsigned side:{8u,12u,15u}) {
         out.fill(0xcc);
         makePage(id,side,out.data());
         const unsigned width=side==8?8:16;
         for(unsigned y=0;y<width;++y)for(unsigned x=0;x<width;++x){
             unsigned expect=0;
             if(x<side&&y<side){
-                const unsigned bits=side==8?rows8[id][y]:rows12[id][y];
+                const unsigned bits=side==8?rows8[id][y]:side==12?rows12[id][y]:rows15[id][y];
                 expect=((bits>>(side-1-x))&1)?15:0;
             }
             assert(sample(out.data(),width,x,y)==expect);
@@ -27,10 +27,10 @@ int main(){
     // Every generated atlas tile must be byte-exact, including the last
     // partially occupied group. The stable texture is shared by 64 glyphs.
     for(unsigned group=0;group<pixelAtlasGroups;++group){
-        PixelAtlas<8> a;PixelAtlas<12> b;
+        PixelAtlas<8> a;PixelAtlas<12> b;PixelAtlas<15> c;
         for(unsigned i=group*64;i<std::min((group+1)*64,glyphCount);++i){
-            for(unsigned side:{8u,12u}){
-                const auto g=side==8?a.glyph(i):b.glyph(i);
+            for(unsigned side:{8u,12u,15u}){
+                const auto g=side==8?a.glyph(i):side==12?b.glyph(i):c.glyph(i);
                 assert(g&&g.extent==side);
                 makePage(i,side,out.data());
                 for(unsigned y=0;y<side;++y)for(unsigned x=0;x<side;++x)
@@ -38,20 +38,15 @@ int main(){
             }
         }
     }
-    // A 12px replacement fitted to the original BFN ink must retain both
-    // original edges. This is independent of the authored display scale.
-    for(unsigned id=0;id<glyphCount;++id){
-        makePage(id,12,out.data());
-        const auto dst=inkBounds(out.data(),16,0,0,12);
-        const InkBounds src{2,1,21,23};
-        const auto f=fitInk(src,24,dst,12);
-        if(!dst.valid()){assert(!f.valid);continue;}
-        assert(f.valid);
-        assert(std::abs(f.x+f.w*float(dst.left)/12-float(src.left)/24)<1e-5f);
-        assert(std::abs(f.x+f.w*float(dst.right)/12-float(src.right)/24)<1e-5f);
-        assert(std::abs(f.y+f.h*float(dst.top)/12-float(src.top)/24)<1e-5f);
-        assert(std::abs(f.y+f.h*float(dst.bottom)/12-float(src.bottom)/24)<1e-5f);
-    }
+    // Compact game UI must never grow beyond the authored pen
+    // advance. Dialogue prefers the 15px native face without shrinking
+    // to an 8px menu face or altering existing layout.
+    assert(fixedFace(20,18,true)==15);
+    assert(fixedFace(16,14,true)==12);
+    assert(fixedFace(10,10,true)==0);
+    assert(fixedFace(10,10,false)==8);
+    assert(fixedFace(8,8,false)==0);
+    assert(fixedFace(20,18,false)==12);
     Registry local;
     std::vector<std::uint8_t> original(originalGlyphs*originalPageBytes);
     for(unsigned id=0;id<originalGlyphs;++id){

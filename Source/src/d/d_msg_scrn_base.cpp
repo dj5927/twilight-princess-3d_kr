@@ -1,3 +1,4 @@
+#include "helpers/kr_text_scope.h"
 #include "d/dolzel.h" // IWYU pragma: keep
 
 #include "d/d_msg_scrn_base.h"
@@ -82,6 +83,9 @@ void dMsgScrnBase_c::presentAnims() {
 #endif
 
 void dMsgScrnBase_c::draw() {
+#if defined(DUSK_PICA_GAME_DRAW)
+    j2dnative::ScopedKrText krText(j2dnative::KrTextScope::dialogue);
+#endif
 #if TARGET_PC && !defined(DUSK_TARGET_3DS)
     presentAnims();
     if (dusk::getSettings().game.recordingMode) {

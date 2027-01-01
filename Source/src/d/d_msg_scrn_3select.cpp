@@ -3,6 +3,7 @@
  * 3-way Select Message Screen
  */
 
+#include "helpers/kr_text_scope.h"
 #include "d/dolzel.h" // IWYU pragma: keep
 #include "helpers/platform_features.h"
 #include "dusk/version.hpp"
@@ -531,6 +532,9 @@ void dMsgScrn3Select_c::presentAnims() {
 #endif
 
 void dMsgScrn3Select_c::draw(f32 i_xPos, f32 i_yPos) {
+#if defined(DUSK_PICA_GAME_DRAW)
+    j2dnative::ScopedKrText krText(j2dnative::KrTextScope::dialogue);
+#endif
     J2DGrafContext* port = dComIfGp_getCurrentGrafPort();
     port->setup2D();
 

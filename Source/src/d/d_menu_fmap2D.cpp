@@ -1,3 +1,4 @@
+#include "helpers/kr_text_scope.h"
 #include "d/dolzel.h" // IWYU pragma: keep
 #include "helpers/native_gx_free.h"
 
@@ -286,6 +287,9 @@ dMenu_Fmap2DBack_c::~dMenu_Fmap2DBack_c() {
 }
 
 void dMenu_Fmap2DBack_c::draw() {
+#if defined(DUSK_PICA_GAME_DRAW)
+    j2dnative::ScopedKrText krText(j2dnative::KrTextScope::map);
+#endif
     #if TARGET_PC && !defined(DUSK_TARGET_3DS)
     fMapBackWide();
     #endif
@@ -2819,6 +2823,9 @@ void dMenu_Fmap2DTop_c::setAllAlphaRate(f32 i_rate, bool i_init) {
 }
 
 void dMenu_Fmap2DTop_c::draw() {
+#if defined(DUSK_PICA_GAME_DRAW)
+    j2dnative::ScopedKrText krText(j2dnative::KrTextScope::map);
+#endif
     #if TARGET_PC && !defined(DUSK_TARGET_3DS)
     fMapTopWide();
     #endif

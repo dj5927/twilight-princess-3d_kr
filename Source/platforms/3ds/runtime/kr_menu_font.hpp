@@ -63,16 +63,16 @@ inline InkBounds inkBounds(const std::uint8_t* image,unsigned dim,unsigned x,uns
     }
     return box;
 }
-struct InkFit{
-    float x=0,y=0,w=1,h=1;
-    bool valid=false;
-};
-inline InkFit fitInk(InkBounds src,unsigned srcExtent,InkBounds dst,unsigned dstExtent){
-    if(!src.valid()||!dst.valid()||!srcExtent||!dstExtent)return {};
-    const float w=float(src.right-src.left)*float(dstExtent)/(float(srcExtent)*float(dst.right-dst.left));
-    const float h=float(src.bottom-src.top)*float(dstExtent)/(float(srcExtent)*float(dst.bottom-dst.top));
-    return {float(src.left)/srcExtent-w*float(dst.left)/dstExtent,
-            float(src.top)/srcExtent-h*float(dst.top)/dstExtent,w,h,true};
+// Always choose native pixels, never resample a small font. The 15px
+// face has 14px maximum Hangul ink width. The original Korean BFN
+// advances 18/24 of its cell; keep that spacing and the original lines.
+// Compact dialogue falls back to the original instead of an 8px face.
+inline unsigned fixedFace(float width,float height,bool dialogue){
+    const float advance=width*0.75f;
+    if(dialogue&&advance>=13.75f&&height>=14.5f)return 15;
+    if(advance>=10.75f&&height>=11.5f)return 12;
+    if(!dialogue&&advance>=7.5f&&height>=7.5f)return 8;
+    return 0;
 }
 constexpr unsigned originalAtlasGlyphs=351, originalAtlasSide=128, originalAtlasCell=32;
 constexpr unsigned originalAtlasGroups=(originalAtlasGlyphs+15)/16;
@@ -184,10 +184,10 @@ struct Registry {
 inline Registry registry;
 inline float asciiMinAdvance(unsigned code,unsigned side) {
     const int id=registry.asciiId(code);
-    if(id<0||!(side==8||side==12))return 0.0f;
+    if(id<0||!(side==8||side==12||side==15))return 0.0f;
     unsigned right=0;
     for(unsigned y=0;y<side;++y){
-        const unsigned bits=side==8?rows8[id][y]:rows12[id][y];
+        const unsigned bits=side==8?rows8[id][y]:side==12?rows12[id][y]:rows15[id][y];
         for(unsigned x=0;x<side;++x)if(bits&(1u<<(side-1-x)))right=std::max(right,x+1);
     }
     return 24.0f*float(right+1)/float(side);
@@ -203,7 +203,7 @@ inline void makePage(unsigned id,unsigned side,std::uint8_t* out) {
     if(id>=glyphCount)return;
     auto sample=[&](unsigned x,unsigned y) {
         if(x>=side||y>=side)return 0u;
-        const unsigned row=side==8?rows8[id][y]:rows12[id][y];
+        const unsigned row=side==8?rows8[id][y]:side==12?rows12[id][y]:rows15[id][y];
         return ((row>>(side-1-x))&1)?15u:0u;
     };
     for(unsigned y=0;y<width;++y)for(unsigned x=0;x<width;x+=2)
@@ -213,7 +213,7 @@ inline void makePage(unsigned id,unsigned side,std::uint8_t* out) {
 // cache slot. Generate on first use and never overwrite a live sheet.
 constexpr unsigned pixelAtlasGroups=(glyphCount+63)/64;
 template<unsigned Side> struct PixelAtlas {
-    static_assert(Side==8||Side==12);
+    static_assert(Side==8||Side==12||Side==15);
     static constexpr unsigned cell=Side==8?8:16;
     static constexpr unsigned dimension=cell*8;
     alignas(32) std::array<std::uint8_t,dimension*dimension/2> image{};

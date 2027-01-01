@@ -3,6 +3,7 @@
  * Main HUD drawing
  */
 
+#include "helpers/kr_text_scope.h"
 #include "d/dolzel.h" // IWYU pragma: keep
 
 #include "d/d_meter2_draw.h"
@@ -824,6 +825,9 @@ void dMeter2Draw_c::exec(u32 i_status) {
 }
 
 void dMeter2Draw_c::draw() {
+#if defined(DUSK_PICA_GAME_DRAW)
+    j2dnative::ScopedKrText krText(j2dnative::KrTextScope::hud);
+#endif
 #if defined(DUSK_GAME_DIAGNOSTICS)
     DUSK_SPIKE_TIMER("HUDPAINT");
 #endif

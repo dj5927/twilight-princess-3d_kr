@@ -1,3 +1,4 @@
+#include "helpers/kr_text_scope.h"
 #include "d/dolzel.h" // IWYU pragma: keep
 
 #include "JSystem/J2DGraph/J2DAnmLoader.h"
@@ -258,6 +259,9 @@ void dMsgScrnTree_c::exec() {
 }
 
 void dMsgScrnTree_c::draw() {
+#if defined(DUSK_PICA_GAME_DRAW)
+    j2dnative::ScopedKrText krText(j2dnative::KrTextScope::dialogue);
+#endif
 #if TARGET_PC && !defined(DUSK_TARGET_3DS)
     presentAnims();
     if (dusk::getSettings().game.recordingMode) {

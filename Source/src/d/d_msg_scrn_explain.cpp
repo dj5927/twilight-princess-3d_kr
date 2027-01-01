@@ -1,3 +1,4 @@
+#include "helpers/kr_text_scope.h"
 #include "d/dolzel.h" // IWYU pragma: keep
 #include "helpers/platform_features.h"
 
@@ -372,6 +373,9 @@ void dMsgScrnExplain_c::presentAnims() {
 #endif
 
 void dMsgScrnExplain_c::draw(J2DOrthoGraph* i_graf) {
+#if defined(DUSK_PICA_GAME_DRAW)
+    j2dnative::ScopedKrText krText(j2dnative::KrTextScope::dialogue);
+#endif
     DUSK_DESKTOP_ONLY(presentAnims());
     if (mStatus == STATUS_WAIT_e || mStatus == STATUS_OPEN_REQ_e) {
         return;
