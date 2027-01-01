@@ -1,5 +1,24 @@
 <h1 align="center">Twilight Princess 3D</h1>
 
+## 황혼의 공주 3D 한글판 v1.2 KR 시험판 2
+
+**[최신 한글판 v1.2-kr.2 다운로드](https://github.com/dj5927/twilight-princess-3d_kr/releases/tag/v1.2-kr.2)**
+
+- [3DS CIA + 3DSX](https://github.com/dj5927/twilight-princess-3d_kr/releases/download/v1.2-kr.2/Twilight-Princess-3D-KR-3DS-v1.2-kr2.zip)
+- [Windows x64 변환기 (시험판 1과 동일)](https://github.com/dj5927/twilight-princess-3d_kr/releases/download/v1.2-kr.2/Twilight-Princess-3D-KR-Converter-Windows-x64-v1.2-kr1.zip)
+
+New 3DS / New 2DS XL의 낮은 화면 해상도에 맞추어 8px·12px·15px 갈무리 픽셀 글꼴을 적용했습니다. 대사창, 지도, 상단 메뉴·버튼 안내, 하단 UI의 가독성과 이름 입력 표시를 개선하고 옵션을 한글화했습니다.
+
+**기존 CIA 설치자는 반드시 새 CIA를 다시 설치하세요.** 기존 세이브를 먼저 백업하고 새 ZIP의 `3ds` 폴더를 SD카드 루트에 덮어씁니다. 기존 `data.twilight`와 세이브 및 설정은 유지하며 재변환할 필요가 없습니다. 3DSX 사용자는 실행 파일만 교체합니다.
+
+처음 설치하는 경우 본인이 보유한 **일본판 GZ2J01 리비전 0 기반 호환 한글패치 ISO/RVZ**를 Windows 변환기로 변환하고 생성한 `data.twilight`와 포함된 `kr-companion.txt`를 SD카드 `/3ds/zeldatp/`에 넣습니다. 게임 ROM 및 변환된 데이터는 포함되지 않습니다. 최종판은 에뮬레이터 검증 완료, 실기 장시간 검증은 진행 중입니다.
+
+자세한 설치 및 변경 내용은 [릴리즈 안내](https://github.com/dj5927/twilight-princess-3d_kr/releases/tag/v1.2-kr.2)를 참고하세요.
+
+**Korean prerelease:** [v1.2-kr.2 download and installation](https://github.com/dj5927/twilight-princess-3d_kr/releases/tag/v1.2-kr.2). The original upstream installation guide below is not for this Korean test release.
+
+---
+
 <p align="center">
   <strong>All of Hyrule, on two screens and in 3D.</strong><br>
   Twilight Princess, adapted for New Nintendo 3DS.
